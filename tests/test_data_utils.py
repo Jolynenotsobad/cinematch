@@ -1,6 +1,15 @@
 import numpy as np
+import pandas as pd
 
-from src.data_utils import build_id_maps, build_matrix, chronological_split
+from src import config
+from src.data_utils import (
+    build_id_maps,
+    build_matrix,
+    chronological_split,
+    prepare_items,
+    prepare_ratings,
+    prepare_users,
+)
 
 
 def test_split_covers_everything_without_overlap(ratings):
@@ -40,3 +49,33 @@ def test_matrix_shape_and_values(ratings):
     assert mat.nnz == len(train)
     assert mat.max() <= 5 and mat.data.min() >= 1
     assert mat.dtype == np.float32
+
+
+def test_matrix_values_match_ratings(ratings):
+    u2i, m2i = build_id_maps(ratings)
+    mat = build_matrix(ratings, u2i, m2i)
+    for row in ratings.head(50).itertuples():
+        assert mat[u2i[row.user_id], m2i[row.movie_id]] == row.rating
+
+
+def test_prepare_ratings_converts_time():
+    df = pd.DataFrame({"user_id": [1], "movie_id": [1], "rating": [5], "timestamp": [0]})
+    assert prepare_ratings(df)["rated_at"].iloc[0] == pd.Timestamp("1970-01-01")
+
+
+def test_prepare_items_adds_decade_and_genres():
+    items = pd.DataFrame(0, index=[0, 1], columns=config.GENRES)
+    items["release_year"] = [1995.0, np.nan]
+    items.loc[0, ["Comedy", "Drama"]] = 1
+    out = prepare_items(items)
+    assert out["release_decade"].iloc[0] == 1990
+    assert pd.isna(out["release_decade"].iloc[1])
+    assert out["genre_list"].tolist() == [["Comedy", "Drama"], []]
+
+
+def test_prepare_users_groups_and_encodes():
+    users = pd.DataFrame({"age": [17, 18, 56], "gender": ["F", "M", "F"], "occupation": ["artist", "doctor", "artist"]})
+    out = prepare_users(users)
+    assert out["age_group"].tolist() == ["Under 18", "18-24", "56+"]
+    assert out["is_female"].tolist() == [1, 0, 1]
+    assert isinstance(out["occupation"].dtype, pd.CategoricalDtype)
