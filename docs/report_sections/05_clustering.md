@@ -55,7 +55,7 @@ The names describe a tendency: every group still watches a lot of Drama. The Ani
 | Popularity, weighted rating (m = 100) | 0.052 | 64 |
 | Cluster cold start (m = 100) | 0.052 | 116 |
 
-The segments do not improve accuracy. The cluster model is level with the weighted popularity list and significantly below the most rated list (difference -0.012, 95% interval -0.021 to -0.003). It shows almost twice as many different movies. The segments are useful for understanding the audience and for variety, not for higher accuracy. The final comparison on the test set is in the evaluation section.
+The segments do not improve accuracy. The cluster model is level with the weighted popularity list and significantly below the most rated list (difference -0.012, 95% interval -0.021 to -0.004). It shows almost twice as many different movies. The segments are useful for understanding the audience and for variety, not for higher accuracy. The final comparison on the test set is in the evaluation section.
 
 ## 5.6 Limitations
 
