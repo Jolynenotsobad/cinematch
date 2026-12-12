@@ -1,124 +1,241 @@
-﻿# ðŸŽ¬ CineMatch
+# CineMatch 🎬
 
-> Movie recommendation and audience-mining system built on MovieLens 100K: collaborative filtering, content-based and hybrid models, user segmentation, a What-If simulator and an AI assistant, deployed as a Streamlit app.
+> **Alamein International University — AIE323 Data Mining (Final Project — Project 5: Movie Recommendation & Audience Mining)**  
+> **CineMatch** is an end-to-end movie recommendation and audience-mining system built on the **MovieLens 100K** dataset. It compares popularity baselines, collaborative filtering, matrix factorization, content-based, and hybrid recommenders, segments audiences with clustering, and deploys an interactive **Streamlit** web application featuring a What-If simulator and a grounded AI assistant.
 
 [![CI](https://github.com/Jolynenotsobad/cinematch/actions/workflows/ci.yml/badge.svg)](https://github.com/Jolynenotsobad/cinematch/actions)
 
-**Live app:** _add the Streamlit link after deployment_  
-**Course:** AIE323 Data Mining, Alamein International University (final project, Project 5: Movie Recommendation & Audience Mining)
+**Live App:** _Add the Streamlit deployment URL after publishing_
 
-## Overview
+---
 
-CineMatch is an end-to-end data mining project. Using the MovieLens 100K dataset, it compares popularity baselines, user-based and item-based collaborative filtering, matrix factorization, a genre-based content model and a hybrid recommender, all evaluated with RMSE and ranking metrics such as NDCG@10 on a leak-free, per-user chronological split. It also clusters users with K-Means and hierarchical clustering to discover audience segments and to help with cold-start users. The Streamlit app lets you get recommendations for an existing user or a custom profile, explore the segments and the model comparison, run What-If scenarios, and ask an AI assistant questions grounded in the project's real results.
+## 📋 Table of Contents
+- [CineMatch 🎬](#cinematch-)
+  - [📋 Table of Contents](#-table-of-contents)
+  - [🏗 Project Architecture](#-project-architecture)
+  - [🎯 Functional Specifications](#-functional-specifications)
+    - [1. Recommendation Engine](#1-recommendation-engine)
+    - [2. Audience Mining & Evaluation](#2-audience-mining--evaluation)
+    - [3. Interactive Streamlit Web Application](#3-interactive-streamlit-web-application)
+  - [📊 Dataset & Experimental Protocol](#-dataset--experimental-protocol)
+    - [Dataset](#dataset)
+    - [Experimental Protocol](#experimental-protocol)
+  - [📈 Results & Project Status](#-results--project-status)
+  - [💻 Prerequisites](#-prerequisites)
+  - [🚀 Getting Started](#-getting-started)
+    - [1. Clone the Repository](#1-clone-the-repository)
+    - [2. Set Up Virtual Environment & Install Dependencies](#2-set-up-virtual-environment--install-dependencies)
+    - [3. Download Data, Build Splits & Train Models](#3-download-data-build-splits--train-models)
+    - [4. Launch the Streamlit Application](#4-launch-the-streamlit-application)
+    - [5. Run Tests & Configure AI Assistant (Optional)](#5-run-tests--configure-ai-assistant-optional)
+  - [🤝 Git & Team Collaboration Guide](#-git--team-collaboration-guide)
+  - [🔍 Limitations & Future Work](#-limitations--future-work)
+  - [👥 Team Members & Roles](#-team-members--roles)
+  - [📄 License](#-license)
 
-## Project status
+---
 
-- [ ] Data understanding, cleaning and EDA (10+ visualizations)
-- [ ] Baselines and collaborative filtering (user-KNN, item-KNN, matrix factorization)
-- [ ] Content-based and hybrid models, diversity re-ranking
-- [ ] User clustering (K-Means, hierarchical, PCA) and segment interpretation
-- [ ] Evaluation, tuning, error analysis, cold-start study
-- [ ] Streamlit app deployed
-- [ ] Bonus: What-If simulator
-- [ ] Bonus: Smart Data Mining Assistant
-- [ ] Report, slides and demo video
+## 🏗 Project Architecture
 
-## Features
+CineMatch follows a **modular Python package and Streamlit application** architecture that separates reusable data-mining logic, exploratory notebooks, trained artifacts, and the deployed web interface:
 
-| Page | What it does |
-|---|---|
-| Overview & EDA | Interactive charts of ratings, genres and popularity |
-| Recommend | Recommendations for an existing user, a custom rated-movie profile, or a cold-start genre choice |
-| Audience segments | User clusters, segment profiles, and which segment a profile belongs to |
-| Model comparison | RMSE, NDCG@10 and other metrics for every model |
-| What-If | Change ratings or preferences and see how the recommendations change |
-| Assistant | Natural-language questions answered from the real data and model outputs |
+```text
+cinematch/
+├── app/                      # Streamlit web application (app.py & multipage views in pages/)
+├── artifacts/                # Saved trained models and similarity matrices (small, committed)
+├── data/                     # Dataset storage: raw/, processed/, splits/ (git-ignored, generated by scripts)
+├── docs/                     # Final PDF report, presentation slides, and screenshots
+├── notebooks/                # End-to-end Jupyter notebooks (01_eda through 06_evaluation)
+├── results/                  # Evaluation metric CSV tables and experiment logs
+├── src/                      # Core Python modules (data, features, models, clustering, evaluation, what-if, assistant)
+├── tests/                    # Automated pytest suite using a lightweight synthetic dataset fixture
+├── .github/                  # GitHub Actions CI workflow and pull request template
+├── CONTRIBUTING.md           # Team branching, commit, and code-review guidelines
+├── LICENSE                   # MIT License (code only)
+└── requirements.txt          # Pinned Python dependencies
+```
 
-## Dataset
+- **`src/`**: Reusable, leak-free data-mining pipeline covering data download (`download_data.py`), chronological splitting (`make_splits.py`), feature engineering (`features.py`), recommenders (`recommenders.py`), user clustering (`clustering.py`), evaluation (`evaluation.py`), What-If simulation (`whatif.py`), and the AI assistant (`assistant.py`, `llm_client.py`).
+- **`notebooks/`**: Six documented notebooks (`01_eda`, `02_preprocessing`, `03_collab_filtering`, `04_content_hybrid`, `05_clustering`, `06_evaluation`) covering EDA (10+ visualizations), preprocessing, modeling, tuning, and error analysis.
+- **`app/`**: Multipage Streamlit interface backed by real trained models from `artifacts/` and real evaluation outputs from `results/`.
+- **`tests/`**: Fast unit tests run via `pytest` on a synthetic fixture (no dataset download required) and verified automatically in GitHub Actions CI.
 
-[MovieLens 100K](https://grouplens.org/datasets/movielens/100k/) (GroupLens): 100,000 ratings (1 to 5) from 943 users on 1,682 movies, with genres, release dates and user age, gender and occupation.
+---
 
-The dataset is **not included in this repository**: its terms do not allow redistribution without permission. The scripts below download it for you. Please read the dataset's own README and cite:
+## 🎯 Functional Specifications
+
+### 1. Recommendation Engine
+1. **Popularity Baselines**: Global popularity and Bayesian-averaged movie rankings used as reference benchmarks.
+2. **Collaborative Filtering**:
+   - **User-Based KNN**: Finds similar users on training interactions to predict ratings and rank unseen movies.
+   - **Item-Based KNN**: Computes item-to-item similarity for stable, interpretable recommendations.
+   - **Matrix Factorization**: Learns latent user and item representations to capture hidden taste factors.
+3. **Content-Based Filtering**: Genre-based recommendation baseline and user taste-profile matching, supporting cold-start scenarios.
+4. **Hybrid & Diversity Re-Ranking**: Combines collaborative and content signals with diversity-aware re-ranking to balance accuracy, novelty, and catalog coverage.
+
+### 2. Audience Mining & Evaluation
+1. **User Segmentation**: Clusters users by viewing and genre preferences using **K-Means** and **Hierarchical Clustering**, with **PCA** for dimensionality reduction and visualization.
+2. **Segment Profiling & Cold-Start Support**: Interprets discovered audience personas and maps new or custom profiles to the closest segment.
+3. **Comprehensive Evaluation**: Evaluates all models on held-out interactions using rating metrics (**RMSE**, **MAE**), ranking metrics (**Precision@K**, **Recall@K**, **HitRate@K**, **NDCG@K**, **MAP@K**), and beyond-accuracy metrics (**Coverage**, **Diversity**, **Novelty**).
+4. **Cold-Start & Error Analysis**: Diagnoses performance on sparse users/items, misclassification patterns, and model trade-offs.
+
+### 3. Interactive Streamlit Web Application
+1. **Overview & EDA**: Interactive charts of rating distributions, genre trends, user activity, and interaction sparsity.
+2. **Recommend**: Generates real-time recommendations for an existing MovieLens user, a custom rated-movie profile, or a cold-start genre selection.
+3. **Audience Segments**: Visualizes user clusters, explains segment characteristics, and identifies which segment a user profile belongs to.
+4. **Model Comparison**: Interactive side-by-side comparison of RMSE, NDCG@10, Precision@10, Coverage, and other metrics across every trained model.
+5. **What-If Simulator**: Lets users adjust ratings or genre preferences and observe live changes in recommendations.
+6. **Smart Data Mining Assistant**: Answers natural-language questions grounded in the project's actual dataset, metrics, and model outputs (with an automatic keyword fallback when no LLM API key is configured).
+
+---
+
+## 📊 Dataset & Experimental Protocol
+
+### Dataset
+- **Source:** [MovieLens 100K](https://grouplens.org/datasets/movielens/100k/) (GroupLens Research)
+- **Contents:** 100,000 ratings (scale 1–5) from **943 users** on **1,682 movies**, including 19 movie genres, release dates, and user demographics (age, gender, occupation).
+- **Redistribution Notice:** The dataset is **not committed to this repository** due to GroupLens licensing terms. Running `python -m src.download_data` downloads it locally into `data/raw/`. Please review the dataset's own README and cite:
 
 > F. Maxwell Harper and Joseph A. Konstan. 2015. *The MovieLens Datasets: History and Context.* ACM Transactions on Interactive Intelligent Systems 5(4), Article 19.
 
-## Setup
+### Experimental Protocol
+- **Split Strategy:** Leak-free, per-user chronological split — **70% train / 10% validation / 20% test** (fixed random seed `42`).
+- **Tuning & Final Testing:** Hyperparameters are tuned on validation after fitting on train; final models are refit on train + validation and evaluated **once** on the held-out test set.
+- **Relevance Definition:** A held-out test rating **≥ 4** counts as relevant.
+- **Ranking Cutoffs:** `K ∈ {5, 10, 20}` with headline cutoff **`K = 10`**.
+- **Leakage Prevention:** All means, popularity statistics, similarity matrices, scalers, PCA projections, and clusters are fitted on **training data only**.
 
-Requires **Python 3.11**.
+---
 
+## 📈 Results & Project Status
+
+### Model Comparison _(to be filled after final test evaluation)_
+
+| Model | RMSE | NDCG@10 | Precision@10 | Coverage |
+| :--- | :---: | :---: | :---: | :---: |
+| Popularity Baseline | — | — | — | — |
+| User-KNN | — | — | — | — |
+| Item-KNN | — | — | — | — |
+| Matrix Factorization | — | — | — | — |
+| Content-Based (Genre) | — | — | — | — |
+| Hybrid | — | — | — | — |
+
+### Milestone Checklist
+- [ ] Data understanding, cleaning, and EDA (10+ visualizations)
+- [ ] Baselines and collaborative filtering (User-KNN, Item-KNN, Matrix Factorization)
+- [ ] Content-based and hybrid models, plus diversity re-ranking
+- [ ] User clustering (K-Means, Hierarchical, PCA) and segment interpretation
+- [ ] Evaluation, hyperparameter tuning, error analysis, and cold-start study
+- [ ] Streamlit web application deployed to a public URL
+- [ ] Bonus: What-If simulator
+- [ ] Bonus: Smart Data Mining Assistant
+- [ ] Final PDF report, presentation slides, and 3–5 minute recorded demo
+
+---
+
+## 💻 Prerequisites
+
+Ensure you have the following installed on your machine:
+- **Python 3.11**
+  ```bash
+  python --version
+  ```
+- **pip** (bundled with Python)
+  ```bash
+  pip --version
+  ```
+- **Git**
+  ```bash
+  git --version
+  ```
+
+---
+
+## 🚀 Getting Started
+
+### 1. Clone the Repository
 ```bash
 git clone https://github.com/Jolynenotsobad/cinematch.git
 cd cinematch
+```
+
+### 2. Set Up Virtual Environment & Install Dependencies
+```bash
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+```
+
+Activate the virtual environment:
+- **macOS / Linux:**
+  ```bash
+  source .venv/bin/activate
+  ```
+- **Windows (PowerShell):**
+  ```powershell
+  .venv\Scripts\Activate.ps1
+  ```
+- **Windows (Command Prompt):**
+  ```cmd
+  .venv\Scripts\activate.bat
+  ```
+
+Install pinned dependencies:
+```bash
 pip install -r requirements.txt
-
-python -m src.download_data      # downloads ml-100k into data/raw
-python -m src.make_splits        # train/val/test split (seed 42)
-python -m src.train_all          # fits all models, saves artifacts/ and results/
-streamlit run app/app.py         # launches the app
 ```
 
-Run the tests with `pytest -q` (they use a small synthetic dataset, no download needed).
-
-To enable the AI assistant, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and add your API key. Without a key, the assistant falls back to a keyword-based mode.
-
-## Experimental protocol
-
-- **Split:** per-user chronological 70% train / 10% validation / 20% test.
-- **Tuning:** fit on train, evaluate on validation. **Final:** refit on train + validation, evaluate once on test.
-- **Relevant item:** test rating â‰¥ 4. **K:** 5, 10, 20 (headline K = 10).
-- **Metrics:** RMSE and MAE (rating prediction); Precision, Recall, HitRate, NDCG, MAP at K; coverage, diversity and novelty.
-- All statistics, similarities, scalers and clusters are computed on training data only.
-
-## Repository structure
-
-```
-cinematch/
-â”œâ”€â”€ app/                 Streamlit app (app.py, pages/)
-â”œâ”€â”€ artifacts/           saved models and similarity matrices (small, committed)
-â”œâ”€â”€ data/                raw/, processed/, splits/  (git-ignored, generated by scripts)
-â”œâ”€â”€ docs/                report, slides, screenshots
-â”œâ”€â”€ notebooks/           01_eda, 02_preprocessing, 03_collab_filtering,
-â”‚                        04_content_hybrid, 05_clustering, 06_evaluation
-â”œâ”€â”€ results/             CSV result tables and the experiments log
-â”œâ”€â”€ src/                 config, data utils, recommenders, evaluation, features,
-â”‚                        clustering, what-if, assistant
-â”œâ”€â”€ tests/               pytest tests with a synthetic fixture
-â”œâ”€â”€ .github/             CI workflow and pull-request template
-â”œâ”€â”€ CONTRIBUTING.md
-â”œâ”€â”€ LICENSE
-â””â”€â”€ requirements.txt
+### 3. Download Data, Build Splits & Train Models
+```bash
+python -m src.download_data      # Downloads MovieLens 100K into data/raw/
+python -m src.make_splits        # Generates chronological train/val/test splits (seed 42)
+python -m src.train_all          # Trains all models and saves outputs to artifacts/ and results/
 ```
 
-## Results
+### 4. Launch the Streamlit Application
+```bash
+streamlit run app/app.py
+```
 
-_Filled in after the final evaluation._
+### 5. Run Tests & Configure AI Assistant (Optional)
+Run the automated test suite (uses a lightweight synthetic fixture — no dataset download needed):
+```bash
+pytest -q
+```
 
-| Model | RMSE | NDCG@10 | Precision@10 | Coverage |
-|---|---|---|---|---|
-| Popularity baseline | | | | |
-| User-KNN | | | | |
-| Item-KNN | | | | |
-| Matrix factorization | | | | |
-| Content-based | | | | |
-| Hybrid | | | | |
+To enable LLM-powered responses in the AI assistant, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and add your API key. Without an API key, the assistant automatically falls back to a local keyword-based mode.
 
-## Limitations and future work
+---
 
-_Summary of the main limitations and prioritized improvements; the full discussion is in the report (`docs/`)._
+## 🤝 Git & Team Collaboration Guide
 
-## Team
+> ⚠️ **IMPORTANT**: All work must be developed on **feature branches** and merged into `main` through reviewed **Pull Requests (PRs)**. Pushing to `main` redeploys the live application, so only reviewed and tested code should be merged.
 
-| Role | Member |
-|---|---|
-| Data & EDA lead (+ Smart Assistant) | |
-| Collaborative filtering lead | |
-| Content-based, features & What-If lead | |
-| Audience mining lead | |
-| Evaluation & reflection lead | |
-| Deployment & integration lead | |
+Please read our team guidelines in 👉 **[CONTRIBUTING.md](CONTRIBUTING.md)** for:
+- Branch naming conventions and PR workflow.
+- Commit message standards and code style rules.
+- Leakage-prevention, random-seed (`config.SEED = 42`), and `BaseRecommender` interface rules.
+- Testing requirements and files that must never be committed.
 
-## License
+---
 
-Code: [MIT](LICENSE). The MovieLens dataset is not part of this repository and is subject to its own terms.
+## 🔍 Limitations & Future Work
+
+_A summary of at least three concrete limitations and three prioritized, technically specified future improvements will be added here after final evaluation; the complete critical reflection will be documented in the project report under `docs/`._
+
+---
+
+## 👥 Team Members & Roles
+
+| Member Name | Role & Responsibilities | GitHub Username |
+| :--- | :--- | :--- |
+| _TBD_ | Data & EDA Lead (+ Smart Assistant) | _@username_ |
+| _TBD_ | Collaborative Filtering Lead | _@username_ |
+| _TBD_ | Content-Based, Features & What-If Lead | _@username_ |
+| _TBD_ | Audience Mining Lead | _@username_ |
+| _TBD_ | Evaluation & Reflection Lead | _@username_ |
+| _TBD_ | Deployment & Integration Lead | _@username_ |
+
+---
+
+## 📄 License
+
+This project is developed for educational purposes for **AIE323 Data Mining** at **Alamein International University**, and its source code is licensed under the [MIT License](LICENSE). The MovieLens 100K dataset is not included in this repository and remains subject to GroupLens's own terms of use.
