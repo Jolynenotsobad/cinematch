@@ -1,6 +1,228 @@
-"""Tool layer for the Smart Assistant: functions that read real artifacts (dataset_stats, top_movies, cluster_profile, model_metrics, recommend, ...).
+"""Tool layer for the Smart Assistant (Role 1 owns this file).
 
-Owner: Role 1
-
-TODO: implement. Follow the shared interface in src/recommenders.py.
+Every number the assistant reports comes from one of these tools. A tool reads the
+real dataset or a file in results/ and returns a plain dict. If the information does
+not exist (yet), the tool says so with available=False instead of guessing.
 """
+from __future__ import annotations
+
+import difflib
+import re
+from pathlib import Path
+
+import pandas as pd
+
+from . import config
+from .data_utils import load_items, load_ratings, load_users, prepare_items, prepare_ratings
+
+COMPARISON_FILE = "model_comparison.csv"  # written by Role 5
+CLUSTER_FILE = "cluster_profiles.csv"  # written by Role 4
+LOWER_IS_BETTER = {"rmse", "mae"}
+ARTICLES = r"the|a|an|il|la|le|les|el|das|der|die|l'"
+
+
+def clean_title(title: str) -> str:
+    """'Wrong Trousers, The (1993)' -> 'the wrong trousers'."""
+    text = re.sub(r"\([^)]*\)", " ", title).strip().lower()
+    text = re.sub(rf"^(.*),\s*({ARTICLES})$", r"\2 \1", text)
+    return " ".join(re.sub(r"[^\w\s]", " ", text.replace("'", "").replace("&", " and ")).split())
+
+
+def simplify(text: str) -> str:
+    """Compare names without case or punctuation: 'User-KNN' -> 'userknn'."""
+    return re.sub(r"[^a-z0-9@]", "", str(text).lower())
+
+
+def missing(reason: str, **extra) -> dict:
+    return {"available": False, "reason": reason, **extra}
+
+
+class AssistantTools:
+    """The functions the assistant may call. Create it once and reuse it."""
+
+    NAMES = ("dataset_stats", "genre_stats", "top_movies", "movie_info", "model_metrics", "cluster_profile")
+
+    def __init__(self, ratings: pd.DataFrame, items: pd.DataFrame, users: pd.DataFrame, results_dir: Path = config.RESULTS):
+        self.ratings = prepare_ratings(ratings)
+        self.users = users
+        self.results_dir = Path(results_dir)
+        stats = ratings.groupby("movie_id")["rating"].agg(ratings="size", mean_rating="mean")
+        self.movies = prepare_items(items).merge(stats, left_on="movie_id", right_index=True, how="left")
+        self.movies["ratings"] = self.movies["ratings"].fillna(0).astype(int)
+        self.movies["clean_title"] = self.movies["title"].map(clean_title)
+        # The year in the title can differ from release_date (Braveheart (1995) is dated 1996).
+        # Users see the title, so the assistant uses that year.
+        title_year = self.movies["title"].str.extract(r"\((\d{4})\)\s*$")[0].astype(float)
+        self.movies["year"] = title_year.fillna(self.movies["release_year"])
+
+    @classmethod
+    def load(cls) -> "AssistantTools":
+        """Build the tools from MovieLens 100K, downloading it if it is missing."""
+        return cls(load_ratings(), load_items(), load_users())
+
+    def call(self, name: str, **arguments) -> dict:
+        """Run a tool by name. Only the tools listed in NAMES can be called."""
+        if name not in self.NAMES:
+            return missing(f"There is no tool called {name}.")
+        return getattr(self, name)(**arguments)
+
+    # ---- dataset -----------------------------------------------------------------
+
+    def dataset_stats(self) -> dict:
+        """Size, sparsity, dates and rating summary of the whole dataset."""
+        n_users, n_movies = self.ratings["user_id"].nunique(), self.ratings["movie_id"].nunique()
+        per_user = self.ratings.groupby("user_id").size()
+        rating = self.ratings["rating"]
+        return {
+            "available": True,
+            "source": "MovieLens 100K",
+            "ratings": len(self.ratings),
+            "users": n_users,
+            "movies": n_movies,
+            "sparsity_percent": round(100 * (1 - len(self.ratings) / (n_users * n_movies)), 1),
+            "mean_rating": round(float(rating.mean()), 2),
+            "relevant_percent": round(100 * float((rating >= config.RELEVANCE_THRESHOLD).mean()), 1),
+            "rating_counts": {int(k): int(v) for k, v in rating.value_counts().sort_index().items()},
+            "first_rating": str(self.ratings["rated_at"].min().date()),
+            "last_rating": str(self.ratings["rated_at"].max().date()),
+            "ratings_per_user": {"min": int(per_user.min()), "median": float(per_user.median()), "max": int(per_user.max())},
+        }
+
+    def genre_stats(self, genre: str | None = None) -> dict:
+        """Movies, ratings and average rating for one genre, or for all genres."""
+        names = [g for g in config.GENRES if g != "unknown"]
+        if genre is not None:
+            names = [g for g in names if simplify(g) == simplify(genre)]
+            if not names:
+                return missing(f"{genre} is not a genre in the dataset.", genres=[g for g in config.GENRES if g != "unknown"])
+        rows = []
+        for name in names:
+            part = self.movies[self.movies[name] == 1]
+            total = int(part["ratings"].sum())
+            mean = float((part["mean_rating"] * part["ratings"]).sum() / total) if total else None
+            rows.append({"genre": name, "movies": len(part), "ratings": total, "mean_rating": None if mean is None else round(mean, 2)})
+        rows.sort(key=lambda row: row["movies"], reverse=True)
+        return {"available": True, "source": "MovieLens 100K", "genres": rows}
+
+    # ---- movies ------------------------------------------------------------------
+
+    def top_movies(self, genre: str | None = None, year: int | None = None, n: int = 10,
+                   min_ratings: int = 50, sort_by: str = "rating") -> dict:
+        """Best rated (sort_by='rating') or most rated (sort_by='popularity') movies.
+
+        min_ratings applies to both lists. A title listed under two IDs appears once.
+        """
+        if sort_by not in ("rating", "popularity"):
+            return missing("sort_by must be 'rating' or 'popularity'.")
+        pool = self.movies[self.movies["ratings"] >= max(1, min_ratings)]
+        if genre is not None:
+            match = [g for g in config.GENRES if simplify(g) == simplify(genre)]
+            if not match:
+                return missing(f"{genre} is not a genre in the dataset.")
+            genre = match[0]
+            pool = pool[pool[genre] == 1]
+        if year is not None:
+            pool = pool[pool["year"] == year]
+        order = ["mean_rating", "ratings"] if sort_by == "rating" else ["ratings", "mean_rating"]
+        pool = pool.sort_values("ratings", ascending=False).drop_duplicates("title")
+        top = pool.sort_values(order, ascending=False).head(max(1, min(n, 50)))
+        filters = {"genre": genre, "year": year, "min_ratings": min_ratings, "sort_by": sort_by}
+        if top.empty:
+            return missing("No movie matches these filters.", filters=filters)
+        return {"available": True, "source": "MovieLens 100K", "filters": filters, "movies": [self._movie(row) for _, row in top.iterrows()]}
+
+    def movie_info(self, title: str) -> dict:
+        """Year, genres, number of ratings and average rating of a movie, found by title."""
+        query = clean_title(title)
+        if not query:
+            return missing("No movie title was given.")
+        year = re.search(r"\((\d{4})\)", title)
+        pool = self.movies if year is None else self.movies[self.movies["year"] == int(year.group(1))]
+
+        names = pool["clean_title"]
+        without_article = names.str.replace(r"^(the|a|an) ", "", regex=True)
+        found = pool[(names == query) | (without_article == query)]
+        if found.empty:
+            found = pool[names.str.contains(rf"\b{re.escape(query)}\b", regex=True)]
+        if found.empty:
+            names = self.movies["clean_title"].str.replace(r"^(the|a|an) ", "", regex=True)
+            close = difflib.get_close_matches(re.sub(r"^(the|a|an) ", "", query), names.tolist(), n=3, cutoff=0.75)
+            titles = self.movies.loc[names.isin(close), "title"].unique().tolist()
+            return missing(f"No movie called '{title}' is in the dataset.", suggestions=titles)
+
+        found = found.sort_values("ratings", ascending=False)
+        if found["title"].nunique() > 1:
+            return {"available": True, "source": "MovieLens 100K", "several_matches": found["title"].unique()[:8].tolist()}
+        info = self._movie(found.iloc[0])
+        if len(found) > 1:  # 18 titles are listed under two IDs; report the most rated copy
+            info["other_ids"] = [int(i) for i in found["movie_id"].iloc[1:]]
+        return {"available": True, "source": "MovieLens 100K", "movie": info}
+
+    @staticmethod
+    def _movie(row: pd.Series) -> dict:
+        return {
+            "movie_id": int(row["movie_id"]),
+            "title": row["title"],
+            "year": None if pd.isna(row["year"]) else int(row["year"]),
+            "genres": row["genre_list"],
+            "ratings": int(row["ratings"]),
+            "mean_rating": None if pd.isna(row["mean_rating"]) else round(float(row["mean_rating"]), 2),
+        }
+
+    # ---- results written by other roles --------------------------------------------
+
+    def model_metrics(self, model: str | None = None, metric: str | None = None) -> dict:
+        """Scores from results/model_comparison.csv, and the best model for one metric.
+
+        Expected columns: model, then one column per metric (RMSE, NDCG@10, ...).
+        """
+        table = self._read(COMPARISON_FILE, "model")
+        if table is None:
+            return missing("The model comparison is not available yet.", needs=f"results/{COMPARISON_FILE}")
+        metrics = [c for c in table.columns if c != "model" and pd.api.types.is_numeric_dtype(table[c])]
+        result = {"available": True, "source": f"results/{COMPARISON_FILE}"}
+        if metric is not None:
+            match = [c for c in metrics if simplify(c) == simplify(metric)]
+            if not match:
+                return missing(f"{metric} is not in the model comparison.", metrics=metrics)
+            scores = table.dropna(subset=match)
+            if scores.empty:
+                return missing(f"{match[0]} has no values yet.")
+            lower = match[0].lower() in LOWER_IS_BETTER
+            best = scores.loc[scores[match[0]].idxmin() if lower else scores[match[0]].idxmax()]
+            result.update(metric=match[0], lower_is_better=lower, best={"model": best["model"], match[0]: float(best[match[0]])})
+            metrics = match
+        if model is not None:
+            table = table[table["model"].map(simplify).str.contains(simplify(model), regex=False)]
+            if table.empty:
+                return missing(f"{model} is not in the model comparison.")
+        result["models"] = [{"model": row["model"], **{m: None if pd.isna(row[m]) else float(row[m]) for m in metrics}} for _, row in table.iterrows()]
+        return result
+
+    def cluster_profile(self, cluster: int | None = None) -> dict:
+        """One audience segment, or all of them, from results/cluster_profiles.csv.
+
+        Expected columns: cluster, name, size, mean_rating, then any other profile column.
+        """
+        table = self._read(CLUSTER_FILE, "cluster")
+        if table is None:
+            return missing("The audience segments are not available yet.", needs=f"results/{CLUSTER_FILE}")
+        if cluster is not None:
+            ids = table["cluster"].tolist()
+            table = table[table["cluster"] == cluster]
+            if table.empty:
+                return missing(f"There is no cluster {cluster}.", clusters=ids)
+        rows = [{k: None if pd.isna(v) else v for k, v in row.items()} for row in table.astype(object).to_dict("records")]
+        return {"available": True, "source": f"results/{CLUSTER_FILE}", "clusters": rows}
+
+    def _read(self, filename: str, key: str) -> pd.DataFrame | None:
+        """Read a results file, or return None if it is missing, empty or has no key column."""
+        path = self.results_dir / filename
+        if not path.exists():
+            return None
+        try:
+            table = pd.read_csv(path)
+        except pd.errors.EmptyDataError:
+            return None
+        table = table.rename(columns={c: key for c in table.columns if c.strip().lower() == key})
+        return table if key in table.columns and not table.empty else None
