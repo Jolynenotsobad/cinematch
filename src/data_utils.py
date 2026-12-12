@@ -10,6 +10,9 @@ from scipy import sparse
 from . import config
 from .download_data import download_ml100k
 
+AGE_EDGES = [0, 17, 24, 34, 44, 49, 55, 120]
+AGE_LABELS = ["Under 18", "18-24", "25-34", "35-44", "45-49", "50-55", "56+"]
+
 
 def ensure_data() -> Path:
     """Return the ml-100k folder, downloading it first if it is missing."""
@@ -43,6 +46,31 @@ def load_users(data_dir: str | Path | None = None) -> pd.DataFrame:
         folder / "u.user", sep="|",
         names=["user_id", "age", "gender", "occupation", "zip_code"],
     )
+
+
+def prepare_ratings(ratings: pd.DataFrame) -> pd.DataFrame:
+    """Add rated_at, the rating time as a datetime (UTC)."""
+    out = ratings.copy()
+    out["rated_at"] = pd.to_datetime(out["timestamp"], unit="s")
+    return out
+
+
+def prepare_items(items: pd.DataFrame) -> pd.DataFrame:
+    """Add release_decade and genre_list. The genre flags are kept as they are."""
+    out = items.copy()
+    out["release_decade"] = (out["release_year"] // 10 * 10).astype("Int64")
+    flags = out[config.GENRES].to_numpy().astype(bool)
+    out["genre_list"] = [[g for g, on in zip(config.GENRES, row) if on] for row in flags]
+    return out
+
+
+def prepare_users(users: pd.DataFrame) -> pd.DataFrame:
+    """Add age_group and is_female, and store occupation as a category."""
+    out = users.copy()
+    out["age_group"] = pd.cut(out["age"], bins=AGE_EDGES, labels=AGE_LABELS)
+    out["is_female"] = (out["gender"] == "F").astype(int)
+    out["occupation"] = out["occupation"].astype("category")
+    return out
 
 
 def chronological_split(
