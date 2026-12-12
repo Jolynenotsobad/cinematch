@@ -1,0 +1,5 @@
+cluster,name,size,mean_rating,median_ratings,top_genres,median_age,percent_women,top_occupation
+0,Mystery & Horror viewers,221,3.54,22,"Mystery x2.1, Horror x1.8, Thriller x1.5, Crime x1.5",30,30,student
+1,Drama & Romance viewers,332,3.7,56,"Drama x1.2, Romance x1.1, Comedy x1.1",36,30,educator
+2,Animation & Children's viewers,235,3.59,96,"Animation x2.3, Children's x2.1, Musical x1.8, Adventure x1.3",29,34,student
+3,Adventure & Sci-Fi viewers,155,3.68,38,"Adventure x1.8, Sci-Fi x1.8, Action x1.7, War x1.4",28,18,student
