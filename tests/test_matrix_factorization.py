@@ -29,6 +29,10 @@ def test_matrix_factorization_predictions_recommendations_and_foldin(ratings):
     assert not ({1, 2, 3} & set(prof_recs["movie_id"]))
     assert prof_recs["score"].between(1.0, 5.0).all()
 
+    # Adaptive stronger ridge on <10 rating profiles stays bounded and deterministic
+    model_custom = MatrixFactorization(n_factors=8, lr=0.02, reg=0.05, n_epochs=10, batch_size=64, fold_in_reg=2.0, seed=42).fit(train)
+    assert model_custom.recommend_for_profile({1: 5.0, 2: 4.0, 3: 2.0}, k=5)["score"].between(1.0, 5.0).all()
+
 
 def test_truncated_svd_sanity_baseline(ratings):
     train, _, _ = chronological_split(ratings)

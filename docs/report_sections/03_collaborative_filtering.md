@@ -57,6 +57,18 @@ All runs are saved in `results/knn_tuning.csv`, `results/mf_tuning.csv`, and `re
 ### Profile Inference Latency (`recommend_for_profile`, 5-movie profile)
 - `BiasBaseline`: **0.40 ms** | `ItemKNN`: **0.96 ms** | `MatrixFactorization`: **11.29 ms** | `UserKNN`: **17.03 ms** (all >100× faster than the 2-second target).
 
+### Cold-Start Fold-In Ridge Sensitivity (3-Rating Profiles on Validation)
+Evaluating `recommend_for_profile()` on each validation user's first 3 chronological training ratings shows why short profiles need stronger ridge regularization (`fold_in_reg = 2.0` default for `< 10` ratings):
+
+| `n_factors` | `ridge = 0.1` | `ridge = 0.5` | `ridge = 1.0` | `ridge = 2.0` |
+|---:|---:|---:|---:|---:|
+| 16 | 1.0764 | 1.0500 | 1.0412 | **1.0368** |
+| 32 | 1.0610 | 1.0474 | 1.0418 | **1.0385** |
+| 64 | 1.0499 | 1.0425 | 1.0390 | **1.0370** |
+
+### Rating Accuracy (RMSE) vs. Top-10 Ranking (NDCG@10)
+Pure rating-prediction CF models optimize squared error on observed ratings, so items with 1–3 high training ratings can receive optimistic predicted scores without support damping (`20.4%` of `MatrixFactorization`, `31.0%` of `ItemKNN`, and `63%` of `UserKNN` Top-10 slots fall on `< 5`-rating items, yielding `NDCG@10` of `0.025`, `0.024`, and `0.009` vs. `0.064` for `MostRated`). For Top-10 ranking in the live app, popularity-regularized `HybridRecommender` (Role 3) or `MostRatedRecommender` should be preferred, while `MatrixFactorization` and residual `ItemKNN` excel at rating prediction (`predict`) and hybrid CF scoring.
+
 ---
 
 ## 3.5 Strengths & Weaknesses

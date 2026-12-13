@@ -30,6 +30,7 @@ class MatrixFactorization(_RatingBaseline):
         reg: float = 0.05,
         n_epochs: int = 30,
         batch_size: int = 128,
+        fold_in_reg: float | None = None,
         seed: int = config.SEED,
     ):
         self.n_factors = int(n_factors)
@@ -37,6 +38,7 @@ class MatrixFactorization(_RatingBaseline):
         self.reg = float(reg)
         self.n_epochs = int(n_epochs)
         self.batch_size = int(batch_size)
+        self.fold_in_reg = fold_in_reg
         self.seed = int(seed)
 
     # ------------------------------------------------------------------ fit
@@ -109,7 +111,15 @@ class MatrixFactorization(_RatingBaseline):
         b_u = float((vals - self.mu - b_i_known).sum() / (15.0 + len(vals)))
         targets = vals - self.mu - b_u - b_i_known
         Q_sub = self.Q[idx].astype(np.float64)
-        ridge = max(self.reg, 0.1) * np.eye(self.n_factors, dtype=np.float64)
+        # Stronger ridge penalty on short cold-start profiles (< 10 ratings) avoids overfitting
+        # rank-k factors when n_factors exceeds the number of rated movies.
+        if self.fold_in_reg is not None:
+            ridge_lam = float(self.fold_in_reg)
+        elif len(known) < 10:
+            ridge_lam = max(self.reg, 2.0)
+        else:
+            ridge_lam = max(self.reg, 0.1)
+        ridge = ridge_lam * np.eye(self.n_factors, dtype=np.float64)
         p_u = np.linalg.solve(Q_sub.T @ Q_sub + ridge, Q_sub.T @ targets)
         return b_u, p_u, idx, vals
 

@@ -620,6 +620,15 @@ def build_item_lookup(items_df: pd.DataFrame) -> pd.DataFrame:
     return lookup.drop_duplicates(subset=["movie_id"]).set_index("movie_id")
 
 
+def _resolve_movie_ids_in_text(text: str, title_map: dict[int, str]) -> str:
+    """Replace 'Movie #<id>' tokens with real movie titles when available."""
+    return re.sub(
+        r"Movie #(\d+)",
+        lambda m: title_map.get(int(m.group(1)), m.group(0)),
+        str(text),
+    )
+
+
 def enrich_recommendations(
     recs: pd.DataFrame,
     items_df: pd.DataFrame,
@@ -631,13 +640,16 @@ def enrich_recommendations(
         return pd.DataFrame(columns=["movie_id", "title", "release_year", "genres", "score", "explanation"])
 
     lookup = build_item_lookup(items_df)
+    title_map = {int(mid): str(title) for mid, title in lookup["title"].items()}
     out = recs[["movie_id", "score"]].copy()
     out["title"] = out["movie_id"].map(lookup["title"]).fillna("Unknown Title")
     out["release_year"] = out["movie_id"].map(lookup["release_year"])
     out["genres"] = out["movie_id"].map(lookup["genres"]).fillna("Unknown")
 
     if "explanation" in recs.columns:
-        out["explanation"] = recs["explanation"].values
+        out["explanation"] = [
+            _resolve_movie_ids_in_text(txt, title_map) for txt in recs["explanation"].values
+        ]
     else:
         default_expl = context_note or f"Top match from {model_name}."
         out["explanation"] = [f"{default_expl} (Genres: {g})" for g in out["genres"]]
