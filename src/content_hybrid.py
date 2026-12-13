@@ -355,6 +355,22 @@ class HybridRecommender(BaseRecommender):
         # needs to impute tail items outside a truncated top-N pool.
         self.candidate_pool = None if candidate_pool is None else int(candidate_pool)
 
+    def _setup_alignment(self, train: pd.DataFrame) -> None:
+        self.user_counts_ = train.groupby("user_id").size().to_dict()
+        self.seen_ = train.groupby("user_id")["movie_id"].agg(set).to_dict()
+        # Fast vectorized alignment when cf_model exposes movie_ids and _score_all/_score_profile
+        self._fast_cf_ = (
+            hasattr(self.cf_model, "movie_ids")
+            and hasattr(self.cf_model, "_score_all")
+            and hasattr(self.cf_model, "_score_profile")
+        )
+        if self._fast_cf_:
+            cb_pos = self.content_model._movie_pos
+            cf_mids = np.asarray(self.cf_model.movie_ids, dtype=np.int64)
+            pairs = [(i, cb_pos[int(m)]) for i, m in enumerate(cf_mids) if int(m) in cb_pos]
+            self._cf_src_idx_ = np.array([p[0] for p in pairs], dtype=np.int64)
+            self._cb_dst_idx_ = np.array([p[1] for p in pairs], dtype=np.int64)
+
     def fit(self, train: pd.DataFrame) -> "HybridRecommender":
         if self.cf_model is None:
             self.cf_model = PopularityRecommender(m=25.0)
@@ -363,9 +379,32 @@ class HybridRecommender(BaseRecommender):
 
         self.cf_model.fit(train)
         self.content_model.fit(train)
-        self.user_counts_ = train.groupby("user_id").size().to_dict()
-        self.seen_ = train.groupby("user_id")["movie_id"].agg(set).to_dict()
+        self._setup_alignment(train)
         return self
+
+    @classmethod
+    def from_fitted(
+        cls,
+        cf_model: BaseRecommender,
+        content_model: ContentBased,
+        train: pd.DataFrame,
+        *,
+        alpha: float = 0.7,
+        norm_method: str = "minmax",
+        switching_threshold: int | None = None,
+        candidate_pool: int | None = None,
+    ) -> "HybridRecommender":
+        """Build a HybridRecommender around already-fitted sub-models (fast alpha sweeps)."""
+        obj = cls(
+            cf_model=cf_model,
+            content_model=content_model,
+            alpha=alpha,
+            norm_method=norm_method,
+            switching_threshold=switching_threshold,
+            candidate_pool=candidate_pool,
+        )
+        obj._setup_alignment(train)
+        return obj
 
     def predict(self, user_id: int, movie_id: int) -> float:
         n_rated = self.user_counts_.get(int(user_id), 0)
@@ -413,6 +452,47 @@ class HybridRecommender(BaseRecommender):
             return max(k, n_items)
         return max(k, self.candidate_pool)
 
+    def _blend_vectors(
+        self,
+        cf_raw: np.ndarray,
+        cb_raw: np.ndarray,
+        seen: set[int],
+        k: int,
+        alpha: float | None = None,
+    ) -> pd.DataFrame:
+        a = self.alpha if alpha is None else float(alpha)
+        n_cb = len(self.content_model.movie_ids_)
+        cf_aligned = np.full(n_cb, np.nan, dtype=np.float64)
+        cf_aligned[self._cb_dst_idx_] = np.asarray(cf_raw, dtype=np.float64)[self._cf_src_idx_]
+        cb_scores = np.asarray(cb_raw, dtype=np.float64).copy()
+
+        mask = np.ones(n_cb, dtype=bool)
+        if seen:
+            seen_idx = [self.content_model._movie_pos[int(m)] for m in seen if int(m) in self.content_model._movie_pos]
+            if seen_idx:
+                mask[seen_idx] = False
+
+        if not mask.any():
+            return pd.DataFrame(columns=["movie_id", "score"])
+
+        cf_unseen = cf_aligned[mask]
+        cb_unseen = cb_scores[mask]
+        cf_fill = float(np.nanmin(cf_unseen)) if np.isfinite(cf_unseen).any() else 0.0
+        cf_unseen = np.where(np.isfinite(cf_unseen), cf_unseen, cf_fill)
+        cb_fill = float(np.nanmin(cb_unseen)) if np.isfinite(cb_unseen).any() else 0.0
+        cb_unseen = np.where(np.isfinite(cb_unseen), cb_unseen, cb_fill)
+
+        cf_norm = _normalise_scores(cf_unseen, method=self.norm_method)
+        cb_norm = _normalise_scores(cb_unseen, method=self.norm_method)
+        blended = a * cf_norm + (1.0 - a) * cb_norm
+
+        mids_unseen = self.content_model.movie_ids_[mask]
+        order = np.lexsort((mids_unseen, -blended))[:k]
+        return pd.DataFrame({
+            "movie_id": mids_unseen[order],
+            "score": blended[order],
+        })
+
     def recommend(
         self,
         user_id: int,
@@ -423,6 +503,12 @@ class HybridRecommender(BaseRecommender):
         n_rated = self.user_counts_.get(int(user_id), 0)
         if self.switching_threshold is not None and n_rated < self.switching_threshold:
             return self.content_model.recommend(user_id, k=k, exclude_seen=exclude_seen)
+
+        seen = self.seen_.get(int(user_id), set()) if exclude_seen else set()
+        if getattr(self, "_fast_cf_", False) and self.candidate_pool is None:
+            cf_raw = self.cf_model._score_all(int(user_id))
+            cb_raw = self.content_model.score_all_for_user(int(user_id))
+            return self._blend_vectors(cf_raw, cb_raw, seen=seen, k=k, alpha=alpha)
 
         pool_k = self._pool_size(k)
         cf_df = self.cf_model.recommend(user_id, k=pool_k, exclude_seen=exclude_seen)
@@ -437,6 +523,12 @@ class HybridRecommender(BaseRecommender):
     ) -> pd.DataFrame:
         if self.switching_threshold is not None and len(ratings) < self.switching_threshold:
             return self.content_model.recommend_for_profile(ratings, k=k)
+
+        seen = {int(m) for m in ratings}
+        if getattr(self, "_fast_cf_", False) and self.candidate_pool is None:
+            cf_raw = self.cf_model._score_profile(ratings)
+            cb_raw = self.content_model.score_all_for_profile(ratings)
+            return self._blend_vectors(cf_raw, cb_raw, seen=seen, k=k, alpha=alpha)
 
         pool_k = self._pool_size(k)
         cf_df = self.cf_model.recommend_for_profile(ratings, k=pool_k)

@@ -68,21 +68,60 @@ At `lambda = 0.5`, intra-list diversity increases by **+36.8%** (`0.4645 → 0.6
 
 ---
 
-## 4.5 Hybrid Recommender Design (`HybridRecommender`)
+## 4.5 Hybrid Recommender (`HybridRecommender`) — Phase 4 Results
 
 `src/content_hybrid.py` implements both required hybrid strategies:
-1. **Weighted blend:** `score = alpha * norm(CF) + (1 - alpha) * norm(content)` with per-user `minmax` or `zscore` normalisation.
-2. **Switching hybrid:** uses `ContentBased` for users/profiles with `< 10` training ratings and switches to CF (or weighted blend) once `>= 10` ratings exist.
+1. **Weighted blend:** `score = α · norm(CF) + (1 − α) · norm(content)` with per-user `minmax` or `zscore` normalisation over the full unseen catalogue.
+2. **Switching hybrid:** uses `ContentBased` for users/profiles with `< 10` training ratings and switches to the weighted hybrid once `>= 10` ratings exist.
 
-> *Pending dependency (Phase 4):* Final validation sweep of `alpha in {0.0, 0.1, ..., 1.0}` and comparison of weighted vs. switching hybrid against Role 2's final CF/MF model will be populated once Role 2's Phase 3/4 PRs merge to `main`.
+### Validation `α` Sweep (`0.0` to `1.0`, `results/hybrid_tuning.csv`)
+We tuned `α` on validation (`868` users, `test` untouched) combining Role 2's best CF/MF models (`MatrixFactorization` and residual `ItemKNN`) with `ContentBased` (Set E):
+
+| CF Backbone | Normalisation | `α` | Val RMSE | Val MAE | Val NDCG@10 | HitRate@10 | Coverage | Diversity | Personalisation |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Pure `ContentBased` | — | 0.0 | 1.0706 | 0.8505 | 0.0540 | 0.2419 | 23.19% | 0.4648 | 0.8270 |
+| **`ItemKNN` (residual)** | **`minmax`** | **0.2** | 1.0251 | 0.8138 | **0.0550** | **0.2546** | **22.47%** | 0.4772 | 0.8070 |
+| `MatrixFactorization` | `zscore` | 0.2 | 1.0230 | 0.8134 | 0.0548 | 0.2488 | 20.21% | 0.4771 | 0.8076 |
+| `MatrixFactorization` | `zscore` | 0.6 | **0.9605** | **0.7631** | 0.0547 | 0.2419 | 15.64% | **0.5103** | 0.7661 |
+| `MatrixFactorization` | `minmax` | 0.5 | 0.9717 | 0.7724 | 0.0544 | 0.2419 | 15.76% | 0.5054 | 0.7675 |
+
+![Hybrid validation NDCG@10 and RMSE vs alpha](../figures/content_hybrid/07_hybrid_alpha_tuning.png)
+
+- **Selected configuration:** `ItemKNN (residual) + ContentBased`, `minmax`, `α = 0.2`, `switching_threshold = 10` achieves the highest validation `NDCG@10` (`0.0550`) and `HitRate@10` (`0.2546`) while maintaining `22.47%` catalogue coverage (nearly **6×** `MostRated`'s `3.92%`) and `0.8070` personalisation.
+- **Note on RMSE vs. Ranking trade-off:** Higher `α` (e.g., `MF + Content` with `zscore, α = 0.6`) improves rating `RMSE` to `0.9605` at nearly identical `NDCG@10` (`0.0547`), showing why rating error and Top-N ranking must be evaluated jointly.
+
+### Weighted vs. Switching Hybrid on Cold-Start (`results/hybrid_switching_cold_start.csv`)
+Evaluated via Role 5's 5-fold `evaluate_user_cold_start()` (200 users, full train history excluded):
+
+| Exposed ratings `n` | Weighted Hybrid (`α = 0.2`) | Switching Hybrid (`< 10 → Content`) | `ContentBased` only |
+|---:|---:|---:|---:|
+| 0 | 0.0528 | **0.0555** | 0.0555 |
+| 1 | 0.0532 | **0.0555** | 0.0555 |
+| 3 | 0.0373 | **0.0419** | 0.0419 |
+| 5 | 0.0369 | **0.0384** | 0.0384 |
+| 10 | **0.0421** | **0.0421** | 0.0413 |
+| 20 | **0.0506** | **0.0506** | 0.0506 |
+
+![Weighted vs Switching Hybrid cold-start curve](../figures/content_hybrid/08_hybrid_cold_start.png)
+
+Switching to `ContentBased` below 10 ratings beats the pure weighted blend at every cold-start point (`n = 0, 1, 3, 5`) and matches the weighted hybrid once `n >= 10` (where both outperform `ContentBased` alone at `n = 10`).
+
+### MMR Accuracy vs. Diversity Trade-off on the Winning Hybrid (`results/hybrid_mmr_tradeoff.csv`)
+Applying `mmr_rerank()` to the top-50 hybrid candidates at `λ = 0.5` raises `NDCG@10` from **`0.0550` → `0.0560`** (`HitRate@10` from `0.2546` → `0.2627`) while boosting `Diversity@10` by **+39.6%** (`0.4767` → `0.6653`).
+
+![Hybrid MMR accuracy vs diversity trade-off](../figures/content_hybrid/09_hybrid_mmr_tradeoff.png)
+
+### Final Artifacts (`train + val` Refit)
+Both `artifacts/content_based.joblib` (`0.24 MB`) and `artifacts/hybrid.joblib` (`7.40 MB`) are refit on `train + val` (`80,000` ratings; `test` untouched), saved via `save_model_artifact(..., fit_split="train_val")`, logged in `results/experiments.csv` and `results/best_params.json`, and verified `status == "loaded"` in `load_model_registry()`.
 
 ---
 
 ## 4.6 What-If Simulator Results (Bonus Task 2)
 
-`src/whatif.py` and `app/pages/5_What_If.py` execute the real `recommend_for_profile()` twice (under `250 ms` per scenario) and report Top-K turnover (`Jaccard@10`), rank changes, score deltas, and genre-mix shifts. Three documented MovieLens 100K scenarios are detailed in `docs/whatif_scenarios.md`:
+`src/whatif.py` and `app/pages/5_What_If.py` execute the real `recommend_for_profile()` twice (under `250 ms` per scenario) and report Top-K turnover (`Jaccard@10`), rank changes, score deltas, and genre-mix shifts. Four documented MovieLens 100K scenarios are detailed in `docs/whatif_scenarios.md`:
 - **Scenario A (Drama fan adds five 5★ Sci-Fi classics):** `Jaccard@10 = 0.11`, 8 new / 8 dropped (`60.1 ms`).
 - **Scenario B (Sci-Fi fan rerates three favourite *Star Trek* movies 5★ → 1★):** `Jaccard@10 = 0.43`, 4 new / 4 dropped (`239.7 ms`).
 - **Scenario C (Cold-start user grows from 3 → 20 ratings):** `Jaccard@10 = 0.00`, 10 new / 10 dropped (`192.2 ms`).
+- **Scenario D (User #196 Hybrid blend `α = 0.0 → 1.0`):** `Jaccard@10 = 0.00`, 10 new / 10 dropped (`98.8 ms`), illustrating how pure CF (`α = 1.0`) surfaces niche high-predicted-rating items while `α = 0.0` favours mainstream genre-matched classics.
 
 *Caveat: The simulator shows how the model responds to changed inputs; it does not establish causation or what the real user would enjoy.*

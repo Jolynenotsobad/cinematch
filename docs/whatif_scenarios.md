@@ -51,4 +51,15 @@ All three scenarios below were executed with `src/whatif.py` (`run_whatif`) call
 
 ---
 
-*Note: Once Role 2's final CF/MF model merges into `main` and `HybridRecommender` is tuned in Phase 4, an additional α-sweep scenario (`α = 0.0 → 1.0`) can be run directly with `run_whatif(..., orig_hybrid_alpha=0.0, mod_hybrid_alpha=1.0)`.*
+## Scenario D: Hybrid Blend `α = 0.0 → 1.0` (Pure Content to Pure CF)
+- **Starting user:** User #196 (full `train + val` profile on the fitted `HybridRecommender`).
+- **Perturbation:** Shifted the hybrid CF weight `α` from `0.0` (pure `ContentBased`) to `1.0` (pure residual `ItemKNN`), keeping the rating profile identical.
+- **Quantitative response:**
+  - `Jaccard@10` = **0.00** (10 new movies entered, 10 dropped, 0 retained — complete list turnover)
+  - Runtime: **98.8 ms** (< 2 s target)
+- **Top-5 shift:**
+  - **Original (`α = 0.0`, Content + Bayes prior):** *One Flew Over the Cuckoo's Nest (1975)*, *Amadeus (1984)*, *Apocalypse Now (1979)*, *Casablanca (1942)*, *The Godfather (1972)*
+  - **Modified (`α = 1.0`, Pure residual ItemKNN):** *They Made Me a Criminal (1939)*, *Aparajito (1956)*, *Shopping (1994)*, *Nemesis 2: Nebula (1995)*, *Ayn Rand: A Sense of Life (1997)*
+- **Interpretation:** Pure CF (`α = 1.0`) ranks movies purely by predicted rating (`5.0`), surfacing rarely rated items whose few raters scored them high, whereas `α = 0.0` anchors on genre/decade similarity plus Bayesian popularity. Blending them at `α = 0.2` balances personalisation with reliability.
+
+![Scenario D hybrid alpha shift](figures/content_hybrid/10_whatif_scenario_d_alpha.png)
