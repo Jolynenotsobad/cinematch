@@ -101,6 +101,17 @@ The full analysis is in `notebooks/01_eda.ipynb` (15 figures) and `notebooks/02_
 
 ---
 
+# 2. Data Cleaning, Preprocessing & Leak-Free Split Protocol (Roles 1 & 3)
+
+While Section 1 summarizes the exploratory findings on MovieLens 100K, all downstream models rely on a single frozen, leak-free preprocessing and splitting pipeline (`src/download_data.py`, `src/data_utils.py`, `src/make_splits.py`, and `notebooks/02_preprocessing.ipynb`):
+
+- **Data cleaning:** Dropped the 100%-empty `video_release_date` column; median-imputed the single movie missing `release_date` (`movie_id = 267`); verified zero duplicate `(user_id, movie_id)` pairs, zero out-of-range ratings outside `[1, 5]`, and zero orphan user/movie IDs; retained all heavy-activity users as genuine behavior (handled downstream via mean-centering and similarity shrinkage); preserved the 18 duplicate titles under their original MovieLens IDs.
+- **Feature parsing & encoding:** Converted Unix timestamps to UTC datetimes, parsed 19 binary genre flags into multi-hot and TF-IDF matrices, extracted release year/decade, and kept user demographics (`age`, `gender`, `occupation`) strictly out of recommender and primary clustering inputs.
+- **Frozen chronological split (`SEED = 42`):** Per-user chronological `70% / 10% / 20%` split (`train`: `69,963` ratings; `val`: `10,037` ratings; `test`: `20,000` ratings), breaking same-second timestamp ties deterministically by `movie_id`. All means, popularity counts, similarity matrices, scalers, PCA projections, and K-Means centroids are fitted on training data only (`train` during tuning; `train + val` for the single-touch final held-out test run).
+- **Shared model contract (`src/recommenders.py`):** Every recommender implements `BaseRecommender` (`fit`, `predict`, `recommend`, `recommend_for_profile`) operating on original MovieLens IDs and serialized via SHA-256 split-verified envelopes (`save_model_artifact`).
+
+---
+
 # 3. Collaborative Filtering & Matrix Factorization (Role 2)
 
 **Protocol:** All models are fitted strictly on `train` (`69,963` ratings) and tuned on `validation` (`10,037` ratings, seed `42`, predictions clipped to `[1, 5]`). Held-out `test` (`20,000` ratings) remains untouched until Phase 4 final evaluation.
@@ -515,6 +526,7 @@ Diagnosed on the best rating model (`Matrix Factorization`, Test RMSE = `0.9683`
 ![User cold-start curve across all model families](figures/evaluation/05_user_cold_start_curve.png)
 
 - Below `n = 10` ratings, `Hybrid` switches cleanly to `Content-Based`, avoiding the severe cold-start drop of pure CF (`MF = 0.0113–0.0156`, `Item-KNN = 0.0211–0.0321`). At `n = 10`, switching turns on the weighted blend and immediately beats pure `Content-Based` (`0.0412` vs `0.0402`).
+- **Why `Item-KNN` drops monotonically from `n = 0` (`0.0321`) to `n = 10` (`0.0120`):** At `n = 0`, `Item-KNN` has no rated items to form neighbour residuals and falls back cleanly to `BiasBaseline` (which ranks globally well-rated movies higher). As `1–10` sparse ratings are revealed, un-smoothed high-residual neighbours push niche, low-support movies to the top of the Top-10 list — items that rarely appear in the user's held-out validation set — illustrating why explicit-rating CF needs content/popularity blending (`Hybrid`) during cold-start.
 - `Cluster Cold-Start` rises smoothly from `0.0375` (`n = 1`) to `0.0428` (`n = 20`) once at least one rating or genre preference is supplied.
 
 ### Item Cold-Start (`< 5` Train+Val Ratings on Held-Out Test)
@@ -588,23 +600,23 @@ Each proposed improvement below specifies a concrete technical change, a measura
 
 ---
 
-# Deployment & System Integration (Role 6)
+# 8. Deployment & System Integration (Role 6)
 
-## 1. Architecture & Technology Stack
+## 8.1 Architecture & Technology Stack
 CineMatch is deployed as a multipage **Streamlit** web application (`app/app.py` and `app/pages/`) hosted on **Streamlit Community Cloud** with **Python 3.11** and pinned dependencies (`requirements.txt`). All core recommendation, clustering, evaluation, and validation logic lives in `src/`, ensuring a clean separation between UI rendering and data-mining computation.
 
-## 2. Split Agreement & Train–Inference Parity
+## 8.2 Split Agreement & Train–Inference Parity
 To eliminate training–serving skew across notebooks, saved artifacts, and the UI:
 - **Verified artifact envelopes (`save_model_artifact`):** Every saved `.joblib` model stores a metadata envelope (`schema_version`, `class_path`, `fit_split`, SHA-256 `split_hash`, `n_ratings`, `seed`, and `relevance_threshold`). At startup, `load_model_registry()` verifies the artifact's `split_hash` and `config` constants against the active split (`train + validation` for final refit models, `train` during tuning) and rejects stale or incompatible pickles instead of serving mismatched predictions.
 - **UI/Model split alignment (`get_model_history_df`):** The displayed user-history panel, the seen-item exclusion rule, live baseline fallbacks, and the What-If starting profile all read from the exact split (`train + validation` vs. `train`) recorded in the selected model's metadata.
 - **Golden reference consistency (`results/reference_predictions.csv`):** `export_reference_predictions()` exports canonical user and custom-profile rankings during training/notebook runs, and `tests/test_consistency.py` (`verify_registry_against_reference`) asserts that models loaded via `MODEL_REGISTRY` reproduce those exact movie IDs and scores.
 
-## 3. Caching, Memory & Reliability
+## 8.3 Caching, Memory & Reliability
 - **Dataset loading:** MovieLens 100K is never committed to Git (respecting GroupLens licensing). `src.data_utils.ensure_data()` downloads `ml-100k.zip` once at startup and caches parsed DataFrames using `@st.cache_data`.
 - **Model loading:** Verified `float32` artifacts (< 20 MB each) are loaded once per server process via `@st.cache_resource`.
 - **Isolated entrypoint safety:** Every page resolves the repository root independently (`parents[2]` under `app/pages/`, tested in a clean-`sys.path` subprocess) so deep links work even when a subpage loads first on a cold worker.
 
-## 4. Input Validation & Anti-Hallucination Guardrails
+## 8.4 Input Validation & Anti-Hallucination Guardrails
 Shared helpers in `src/app_helpers.py` (tested in `tests/test_app_helpers.py`) guard every user-facing entry point:
 - User ID bounds, rating range `[1, 5]`, sparse-profile collaborative filtering warnings, top-K coercion, genre validation, and assistant session rate limits.
 - **Anti-hallucination & runtime mode reporting:** `app/pages/6_Assistant.py` delegates directly to Role 1's `llm_client.ask_assistant()`, which runs Gemini tool-calling with entity-attribution and numeric verification guards and falls back to the deterministic keyword router (`AssistantTools` + `answer_with_keywords`) whenever verification fails or no API key is configured. `format_assistant_mode()` surfaces the exact runtime mode (including fallback status), and `verify_grounded_answer()` remains tested in `src/app_helpers.py` as an independent numeric-grounding check.

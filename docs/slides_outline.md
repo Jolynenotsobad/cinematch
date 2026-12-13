@@ -24,7 +24,7 @@
 - **Metrics:** Joint evaluation of Rating (`RMSE`, `MAE`), Ranking (`NDCG@10`, `HitRate@10`, `MAP@10`), and Beyond-Accuracy (`Coverage`, `Diversity`, `Novelty`, `Personalisation`).
 
 ## Slide 4 — Collaborative Filtering & Matrix Factorization (Role 2)
-- **Visual:** `docs/figures/cf/` tuning & comparison curves.
+- **Visual:** `docs/figures/evaluation/01_validation_model_comparison.png`.
 - **Models:** `BiasBaseline`, `User-KNN` (`k=40, shrinkage=10`), Residual `Item-KNN` (`k=40`), `Matrix Factorization` (Biased SVD, `n_factors=64, reg=0.1`).
 - **Held-out Test Result:** `Matrix Factorization` wins rating prediction (**RMSE = 0.9683**, `−0.1067` vs Popularity); residual `Item-KNN` achieves best **MAE = 0.7665** and **46.25% catalogue coverage**.
 
@@ -35,7 +35,7 @@
 - **MMR (`λ = 0.5`):** **+39.6% intra-list diversity** (`0.4767 → 0.6653`) with zero accuracy loss (`NDCG@10: 0.0550 → 0.0560`).
 
 ## Slide 6 — Unsupervised Audience Mining (Role 4)
-- **Visual:** `docs/figures/clustering/` PCA 2D scatter & cluster heatmap.
+- **Visual:** `docs/figures/clustering/03_clusters_pca.png` + `docs/figures/clustering/05_genre_profile.png`.
 - **Method:** 24 behavioral features (no demographics in clustering inputs) → K-Means (`K = 4`) validated against Ward Hierarchical Clustering (*Mystery & Horror*, *Drama & Romance*, *Animation & Children's*, *Adventure & Sci-Fi*).
 - **Cold-Start Impact:** `Cluster Cold-Start` reaches **Test NDCG@10 = 0.0904** and best **MAP@10 = 0.0449**, giving new users an instant interpretable persona + genre-matched recommendations.
 

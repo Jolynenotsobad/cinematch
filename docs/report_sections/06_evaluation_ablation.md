@@ -117,6 +117,7 @@ Diagnosed on the best rating model (`Matrix Factorization`, Test RMSE = `0.9683`
 ![User cold-start curve across all model families](../figures/evaluation/05_user_cold_start_curve.png)
 
 - Below `n = 10` ratings, `Hybrid` switches cleanly to `Content-Based`, avoiding the severe cold-start drop of pure CF (`MF = 0.0113–0.0156`, `Item-KNN = 0.0211–0.0321`). At `n = 10`, switching turns on the weighted blend and immediately beats pure `Content-Based` (`0.0412` vs `0.0402`).
+- **Why `Item-KNN` drops monotonically from `n = 0` (`0.0321`) to `n = 10` (`0.0120`):** At `n = 0`, `Item-KNN` has no rated items to form neighbour residuals and falls back cleanly to `BiasBaseline` (which ranks globally well-rated movies higher). As `1–10` sparse ratings are revealed, un-smoothed high-residual neighbours push niche, low-support movies to the top of the Top-10 list — items that rarely appear in the user's held-out validation set — illustrating why explicit-rating CF needs content/popularity blending (`Hybrid`) during cold-start.
 - `Cluster Cold-Start` rises smoothly from `0.0375` (`n = 1`) to `0.0428` (`n = 20`) once at least one rating or genre preference is supplied.
 
 ### Item Cold-Start (`< 5` Train+Val Ratings on Held-Out Test)

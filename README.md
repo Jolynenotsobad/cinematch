@@ -222,7 +222,15 @@ Please read our team guidelines in 👉 **[CONTRIBUTING.md](CONTRIBUTING.md)** f
 
 ## 🔍 Limitations & Future Work
 
-_A summary of at least three concrete limitations and three prioritized, technically specified future improvements will be added here after final evaluation; the complete critical reflection will be documented in the project report under `docs/`._
+**Key Concrete Limitations** (full critical reflection in [`docs/report_sections/07_limitations_future_work.md`](docs/report_sections/07_limitations_future_work.md) and [`docs/CineMatch_Report.pdf`](docs/CineMatch_Report.pdf)):
+1. **1997–1998 Historical & Demographic Skew:** All 100K ratings come from a university-skewed, ~71% male cohort between Sept 1997 and Apr 1998 — tastes do not generalize directly to modern streaming audiences.
+2. **Explicit-Only MNAR Ratings & Popularity Bias:** MovieLens 100K lacks implicit signals (impressions, clicks, watch duration), excludes true `< 20`-rating users, and concentrates 42.7% of ratings in the top 10% of movies.
+3. **Coarse 19-Genre Metadata & Offline Evaluation Gap:** 49.5% of movies carry only one genre tag (causing heavy cosine ties), and offline metrics / What-If sensitivity cannot establish online user satisfaction or causation.
+
+**Prioritized, Testable Future Improvements:**
+1. **Plot & Cast Semantic Embeddings (TMDB/IMDb + `all-MiniLM-L6-v2`):** Replace coarse 19-genre vectors to cut tie rates and test for $\ge 25\%$ cold-item (`< 5` ratings) `Recall@10` lift (paired bootstrap $p < 0.05$).
+2. **Pairwise Implicit Ranking Optimization (`BPR-MF` / Weighted ALS):** Train directly on binary relevance (`rating >= 4`) to align the loss with Top-K ranking and test for Wilcoxon-significant `NDCG@10` lift over Biased SVD.
+3. **Popularity Debiasing (IPS) & Drift-Aware Bias Modeling (`timeSVD++`):** Lift long-tail exposure@10 to $\ge 10\%$ within 3% `NDCG@10` of Hybrid and reduce the observed `+0.066★` chronological drift bias toward `0.00`.
 
 ---
 
