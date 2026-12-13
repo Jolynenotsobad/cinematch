@@ -248,6 +248,22 @@ def test_cold_start_genre_recommendations(ratings, items):
     assert recs["score"].is_monotonic_decreasing
 
 
+def test_enrich_recommendations_resolves_movie_ids_in_explanations(items):
+    from src.app_helpers import enrich_recommendations
+
+    raw = pd.DataFrame({
+        "movie_id": [3],
+        "score": [4.5],
+        "explanation": ["Because you rated Movie #1 (rated 5/5) and Movie #999 (rated 4/5)."],
+    })
+    enriched = enrich_recommendations(raw, items_df=items, model_name="item_knn")
+    title_1 = items.loc[items["movie_id"] == 1, "title"].iloc[0]
+    expl = enriched["explanation"].iloc[0]
+    assert title_1 in expl
+    assert "Movie #1 (" not in expl
+    assert "Movie #999" in expl  # unknown ID left intact
+
+
 def test_load_csv_artifact_handles_missing_and_valid(tmp_path):
     df, err = load_csv_artifact(tmp_path / "missing.csv")
     assert df is None and err is not None
