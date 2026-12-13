@@ -81,13 +81,14 @@ We tuned `α` on validation (`868` users, `test` untouched) combining Role 2's b
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Pure `ContentBased` | — | 0.0 | 1.0706 | 0.8505 | 0.0540 | 0.2419 | 23.19% | 0.4648 | 0.8270 |
 | **`ItemKNN` (residual)** | **`minmax`** | **0.2** | 1.0251 | 0.8138 | **0.0550** | **0.2546** | **22.47%** | 0.4772 | 0.8070 |
+| `ItemKNN` (residual) | `zscore` | 0.2 | 1.0251 | 0.8138 | **0.0551** | 0.2523 | 22.00% | 0.4751 | 0.8111 |
 | `MatrixFactorization` | `zscore` | 0.2 | 1.0230 | 0.8134 | 0.0548 | 0.2488 | 20.21% | 0.4771 | 0.8076 |
 | `MatrixFactorization` | `zscore` | 0.6 | **0.9605** | **0.7631** | 0.0547 | 0.2419 | 15.64% | **0.5103** | 0.7661 |
 | `MatrixFactorization` | `minmax` | 0.5 | 0.9717 | 0.7724 | 0.0544 | 0.2419 | 15.76% | 0.5054 | 0.7675 |
 
 ![Hybrid validation NDCG@10 and RMSE vs alpha](../figures/content_hybrid/07_hybrid_alpha_tuning.png)
 
-- **Selected configuration:** `ItemKNN (residual) + ContentBased`, `minmax`, `α = 0.2`, `switching_threshold = 10` achieves the highest validation `NDCG@10` (`0.0550`) and `HitRate@10` (`0.2546`) while maintaining `22.47%` catalogue coverage (nearly **6×** `MostRated`'s `3.92%`) and `0.8070` personalisation.
+- **Selected configuration:** `ItemKNN (residual) + ContentBased`, `minmax`, `α = 0.2`, `switching_threshold = 10` ties `ItemKNN + zscore` (`0.0550` vs `0.0551` `NDCG@10`) while achieving higher `HitRate@10` (`0.2546` vs `0.2523`), higher catalogue coverage (`22.47%` vs `22.00%`, nearly **6×** `MostRated`'s `3.92%`), and bounded `[0, 1]` scores that behave consistently with What-If sliders.
 - **Note on RMSE vs. Ranking trade-off:** Higher `α` (e.g., `MF + Content` with `zscore, α = 0.6`) improves rating `RMSE` to `0.9605` at nearly identical `NDCG@10` (`0.0547`), showing why rating error and Top-N ranking must be evaluated jointly.
 
 ### Weighted vs. Switching Hybrid on Cold-Start (`results/hybrid_switching_cold_start.csv`)
