@@ -109,27 +109,30 @@ cinematch/
 
 ## 📈 Results & Project Status
 
-### Model Comparison _(to be filled after final test evaluation)_
+### Model Comparison _(Held-Out Test Set — 20,000 ratings, 906 evaluated users, refit on `train + val`)_
 
-| Model | RMSE | NDCG@10 | Precision@10 | Coverage |
-| :--- | :---: | :---: | :---: | :---: |
-| Popularity Baseline | — | — | — | — |
-| User-KNN | — | — | — | — |
-| Item-KNN | — | — | — | — |
-| Matrix Factorization | — | — | — | — |
-| Content-Based (Genre) | — | — | — | — |
-| Hybrid | — | — | — | — |
+| Model | Test RMSE | Test MAE | NDCG@10 | Precision@10 | HitRate@10 | Coverage | Diversity | Personalisation |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Most-Rated Baseline | 1.0750 | 0.8603 | **0.0910** | **0.0726** | **0.4183** | 4.28% | 0.7490 | 0.5667 |
+| Audience Segment (Cluster Cold-Start) | 1.1699 | 0.9634 | 0.0904 | 0.0698 | 0.3720 | 6.48% | 0.6409 | 0.6995 |
+| Popularity Baseline (Bayesian WR, m=500) | 1.0750 | 0.8603 | 0.0866 | 0.0702 | 0.3753 | 4.10% | 0.6469 | 0.4832 |
+| **Hybrid Recommender (Item-KNN + Content)** | 1.0576 | 0.8453 | **0.0802** | 0.0639 | 0.3664 | **21.34%** | 0.4718 | **0.8089** |
+| Content-Based (Genres + Decade + Prior) | 1.1075 | 0.8855 | 0.0772 | 0.0609 | 0.3576 | 23.66% | 0.4556 | 0.8275 |
+| Bias Baseline ($\mu + b_u + b_i$) | 0.9989 | 0.7955 | 0.0514 | 0.0482 | 0.3013 | 3.39% | **0.7574** | 0.3758 |
+| **Matrix Factorization (Biased SVD)** | **0.9683** | 0.7671 | 0.0398 | 0.0340 | 0.2384 | 13.67% | 0.6649 | 0.6757 |
+| Item-Based CF (Residual Item-KNN) | 0.9744 | **0.7665** | 0.0381 | 0.0353 | 0.2163 | **46.25%** | 0.7419 | **0.8723** |
+| User-Based CF (User-KNN) | 0.9878 | 0.7756 | 0.0120 | 0.0077 | 0.0585 | 19.08% | 0.6266 | 0.7836 |
 
 ### Milestone Checklist
 - [x] Data understanding, cleaning, and EDA (15 visualizations)
 - [x] Baselines and collaborative filtering (User-KNN, Item-KNN, Matrix Factorization)
 - [x] Content-based and hybrid models, plus diversity re-ranking
 - [x] User clustering (K-Means, Hierarchical, PCA) and segment interpretation
-- [ ] Evaluation, hyperparameter tuning, error analysis, and cold-start study _(harness ready; final test evaluation pending)_
+- [x] Evaluation, hyperparameter tuning, error analysis, and cold-start study
 - [ ] Streamlit web application deployed to a public URL _(app integrated; ready to publish)_
 - [x] Bonus: What-If simulator
 - [x] Bonus: Smart Data Mining Assistant
-- [ ] Final PDF report, presentation slides, and 3–5 minute recorded demo
+- [x] Final report (`docs/final_report.md`) and presentation slides outline (`docs/slides_outline.md`) _(ready for PDF export & demo recording)_
 
 ---
 

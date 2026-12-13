@@ -1,0 +1,10 @@
+model,cold_RMSE (<5),zero_shot_RMSE (0),warm_RMSE (>=5),cold_exposure@10,cold_Recall@10
+Popularity Baseline (Bayesian WR),1.4971,1.7837,1.0588,0.0,0.0
+Most-Rated Baseline (Rating Count),1.4971,1.7837,1.0588,0.0,0.0
+Bias Baseline (μ + b_u + b_i),1.1935,1.2845,0.9921,0.0,0.0
+User-Based CF (User-KNN),1.2017,1.2845,0.9802,0.3883,0.0117
+Item-Based CF (Item-KNN),1.203,1.2845,0.9662,0.1697,0.0
+Matrix Factorization (Biased SVD),1.2067,1.4266,0.9597,0.0928,0.0047
+Content-Based (Genres + Decade + Prior),1.1868,1.2936,1.1049,0.0093,0.0023
+Hybrid Recommender (CF + Content),1.1624,1.2757,1.0541,0.0049,0.0023
+Audience Segment (Cluster Cold-Start),1.5542,1.7837,1.1555,0.0,0.0
