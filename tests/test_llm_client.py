@@ -40,6 +40,12 @@ def test_uses_the_tool_and_keeps_a_correct_sentence(tools):
     assert [mode(r) for r in gemini.requests] == ["ANY", "NONE"]  # must choose a tool, then may only write
 
 
+def test_dataset_totals_are_phrased_by_gemini(tools):
+    gemini = FakeGemini([("dataset_stats", {})], "There are 3 users in the data.")
+    answer = ask_assistant("How many users are there?", tools, gemini)
+    assert answer.text == gemini.sentence and answer.from_gemini
+
+
 def test_invented_number_is_replaced_by_the_template(tools):
     gemini = FakeGemini([("dataset_stats", {})], "The dataset has 999 users.")
     answer = ask_assistant("How many users are there?", tools, gemini)

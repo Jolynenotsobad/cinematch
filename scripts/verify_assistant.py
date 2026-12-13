@@ -114,7 +114,7 @@ def main() -> None:
         correct = in_order(answer.text, expected)
         wrong += not correct
         text = answer.text.split(" You can ask")[0].replace("\n", " ").replace("|", "/")
-        lines.append(f"| {question} | {text} | {', '.join(expected)} | {'✓' if correct else '✗'} |")
+        lines.append(f"| {question} | {text} | {', '.join(expected)} | {'✓' if correct else '✗'} |" + (f" {'Gemini' if answer.from_gemini else 'Keywords'} |" if key else ""))
         if key:
             time.sleep(5)  # stay inside the free request limit
 
@@ -124,8 +124,8 @@ Written by `python scripts/verify_assistant.py`. The expected values are compute
 
 **Answers from:** {f'Gemini ({model}), with the keyword fallback if a request fails' if key else 'the keyword fallback (no API key was set)'}
 
-| Question | Assistant's answer | Expected | Match |
-|---|---|---|---|
+| Question | Assistant's answer | Expected | Match |{' Answered by |' if key else ''}
+|---|---|---|---|{'---|' if key else ''}
 """ + "\n".join(lines) + """
 
 The questions marked "don't have that information" are outside the dataset, so the correct behaviour is to refuse.

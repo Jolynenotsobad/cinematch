@@ -26,21 +26,24 @@ Without an API key, or when Gemini fails, a keyword version chooses the tool fro
 
 ## 9.4 Verification
 
-`scripts/verify_assistant.py` asks fixed questions and compares the answers with values computed without the assistant's tools. A wrong tool therefore cannot confirm itself. The keyword version answers 11 of 11 correctly, for example:
+`scripts/verify_assistant.py` asks fixed questions and compares the answers with values computed without the assistant's tools. A wrong tool therefore cannot confirm itself. Gemini (`gemini-3.5-flash-lite`) answers 13 of 13 correctly, and the keyword version 11 of 11. The two extra questions compare two items, which only Gemini can do. Examples from Gemini:
 
 | Question | Answer | Checked value |
 |---|---|---|
-| How sparse is the matrix? | 93.7% empty | 93.7 |
-| Which genre has the highest average rating? | Film-Noir, 3.92 over 1,733 ratings | Film-Noir, 3.92 |
+| How sparse is the matrix? | 93.7% | 93.7 |
+| Which genre has the highest average rating? | Film-Noir, 3.92 | Film-Noir, 3.92 |
+| Which is rated higher, The Godfather or Toy Story? | The Godfather 4.28, Toy Story 3.88 | 4.28, 3.88 |
 | Tell me about The Godfather | Rated 4.28 by 413 users | 4.28, 413 |
 | Which segment is the largest? | Drama & Romance viewers, 332 users | Drama & Romance viewers, 332 |
 | Who directed Toy Story? | Refused | Not in the dataset |
 
-The full table is in `docs/assistant_verification.md`, which also states whether the answers came from Gemini or from the keyword version. The question about the best model is answered with "not available yet" until the final model comparison is ready.
+The full table is in `docs/assistant_verification.md`, which also states who answered each question. Testing with the real service found two problems that the tests with a simulated reply had missed. The number check failed on every question about the dataset totals, so the keyword version answered instead. Gemini also refused questions such as "Which cluster rates highest?", because the description of the segments tool was too short. Both are fixed, and the first one has a test. The question about the best model is answered with "not available yet" until the final model comparison is ready.
 
 ## 9.5 Limitations
 
 - The checks cover numbers, not words. A reply such as "A is rated higher than B" can still be wrong when both numbers are right.
 - The keyword version understands simple questions only. It cannot compare two items or find a segment by its name.
 - With Gemini, the question and the tool's result are sent to Google. The result contains group statistics, never the ratings of one user.
-- Eleven questions show that the main paths work. They do not measure accuracy on every possible question.
+- Gemini can still refuse a question that the data could answer. "What kind of people like horror?" gets no answer, although the segments table has a Mystery & Horror group.
+- When Google's service is busy, the keyword version answers instead, with simpler sentences.
+- Thirteen questions show that the main paths work. They do not measure accuracy on every possible question.
