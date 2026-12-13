@@ -36,7 +36,7 @@
 
 ## Slide 6 — Unsupervised Audience Mining (Role 4)
 - **Visual:** `docs/figures/clustering/` PCA 2D scatter & cluster heatmap.
-- **Method:** 24 behavioral features (no demographics in clustering inputs) → K-Means (`K = 5`) validated against Ward Hierarchical Clustering.
+- **Method:** 24 behavioral features (no demographics in clustering inputs) → K-Means (`K = 4`) validated against Ward Hierarchical Clustering (*Mystery & Horror*, *Drama & Romance*, *Animation & Children's*, *Adventure & Sci-Fi*).
 - **Cold-Start Impact:** `Cluster Cold-Start` reaches **Test NDCG@10 = 0.0904** and best **MAP@10 = 0.0449**, giving new users an instant interpretable persona + genre-matched recommendations.
 
 ## Slide 7 — Final Held-Out Test Comparison & Significance (Role 5)
@@ -64,7 +64,7 @@
 ## Slide 11 — Live Demo Walkthrough (3–5 Minutes)
 1. **Home & Overview EDA (`app.py`, `1_Overview_EDA.py`):** Verified KPIs & model registry status.
 2. **Recommend (`2_Recommend.py`):** Existing User (`#196`) on `Hybrid`, plus Cold-Start genre onboarding via `ClusterColdStart`.
-3. **Audience Segments (`3_Audience_Segments.py`):** 2D PCA cluster map & live segment assignment.
+3. **Audience Segments (`3_Audience_Segments.py`):** 2D PCA cluster map (4 personas) & live segment assignment.
 4. **Bonus 2 — What-If Simulator (`5_What_If.py`):** Flipping `α = 0.0 → 1.0` or adding 5★ Sci-Fi ratings (`< 250 ms`, live Jaccard@10 & rank-delta table, non-causation caveat).
 5. **Bonus 1 — Smart Assistant (`6_Assistant.py`):** Grounded question (*"Which model has the best RMSE on test?"*) + out-of-scope refusal (*"What is Avatar's rating?"*) with expandable tool evidence.
 

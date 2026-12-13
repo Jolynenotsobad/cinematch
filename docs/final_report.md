@@ -12,7 +12,7 @@ CineMatch is an end-to-end movie recommendation and audience-mining platform bui
 
 - **Best Rating Prediction:** **Matrix Factorization (Biased SVD)** achieves held-out **Test RMSE = 0.9683** (`−0.1067` vs. Popularity), followed by residual **Item-KNN** (**RMSE = 0.9744**, best **MAE = 0.7665**).
 - **Best Personalized Top-10 Recommender:** **Hybrid (Residual Item-KNN + Content-Based, α = 0.2, switching < 10 ratings)** achieves **Test NDCG@10 = 0.0802** (statistically significantly beating both `Content-Based` `0.0772`, $p = 0.0020$, and `Item-KNN` `0.0381`, $p = 0.0005$), with **21.34% catalogue coverage** (**5×** `Most-Rated`), **0.8089 personalisation**, and the **lowest cold-item RMSE (`1.1624`) and zero-shot RMSE (`1.2757`)** across all 9 models. Applying **MMR diversity re-ranking (`λ = 0.5`)** lifts intra-list diversity by **+39.6%** with zero accuracy loss.
-- **Audience Mining:** **K-Means (`K = 5`)** discovers 5 interpretable viewer personas validated against Ward Hierarchical Clustering and PCA; **Cluster Cold-Start** achieves **Test NDCG@10 = 0.0904** (best **MAP@10 = 0.0449**) for new-user genre onboarding.
+- **Audience Mining:** **K-Means (`K = 4`)** discovers 4 interpretable viewer personas (*Mystery & Horror*, *Drama & Romance*, *Animation & Children's*, *Adventure & Sci-Fi*) validated against Ward Hierarchical Clustering and PCA; **Cluster Cold-Start** achieves **Test NDCG@10 = 0.0904** (best **MAP@10 = 0.0449**) for new-user genre onboarding.
 - **Production App & Bonus Features:** A 7-page **Streamlit** application (`app/app.py`) with SHA-256 split-verified `.joblib` artifacts, golden reference prediction parity (`results/reference_predictions.csv`), a **What-If Sensitivity Simulator** (Bonus 2, `< 250 ms`), and a grounded **Smart Data Mining Assistant** (Bonus 1, Gemini + entity/numeric verification + deterministic fallback), backed by **176 passing automated tests**.
 
 ---
@@ -426,6 +426,22 @@ Evaluated across **20,000 held-out test ratings** and **906 test users** with at
 1. **Rating accuracy vs. Top-N ranking diverge sharply:** `Matrix Factorization (Biased SVD)` wins held-out rating prediction (**RMSE = 0.9683**, `−0.1067` better than Popularity's `1.0750`), closely followed by residual `Item-KNN` (**RMSE = 0.9744**, best **MAE = 0.7665**). Yet pure explicit-rating CF models score poorly on full-catalogue Top-10 ranking (`NDCG@10 = 0.0398` for MF, `0.0381` for Item-KNN) because minimizing squared error on *observed* ratings rewards low-support 5-star niche movies when ranking all ~1,600 unseen items.
 2. **Why Hybrid (`Item-KNN + Content`, $\alpha = 0.2$) is the best personalized recommender:** Among personalized models, `Hybrid` achieves the highest `NDCG@10` (**0.0802**), `HitRate@10` (**0.3664**), and `MAP@10` (**0.0375**) while covering **21.34%** of the catalogue (**5.0×** `Most-Rated`'s `4.28%`) with **0.8089** personalisation (vs `0.5667` for `Most-Rated`).
 3. **Why non-personalized head baselines score high on offline `NDCG@10`:** Because the top 10% of movies hold 42.7% of all ratings in MovieLens 100K, recommending the most-rated blockbusters (`Most-Rated`, `0.0910`) or segment-specific blockbusters (`Cluster Cold-Start`, `0.0904`, best `MAP@10 = 0.0449`) maximizes offline hits at the cost of recommending only `69–109` unique movies out of `1,682`.
+
+### Relevance-Threshold Sensitivity Check (`results/threshold_sensitivity.csv`)
+
+To verify that model conclusions are not an artifact of the binary relevance cutoff `rating >= 4`, we re-evaluated held-out test `NDCG@10` across `rating >= 3` (`938` users), `rating >= 4` (`906` users), and `rating >= 5` (`702` users):
+
+| Model | `NDCG@10` (`rating >= 3`) | `NDCG@10` (`rating >= 4`, headline) | `NDCG@10` (`rating >= 5`, 5★ only) |
+| :--- | ---: | ---: | ---: |
+| **Audience Segment (Cluster Cold-Start)** | 0.0925 | 0.0904 | **0.0970** |
+| **Popularity Baseline (Bayesian WR, m=500)** | 0.0906 | 0.0866 | 0.0935 |
+| **Hybrid Recommender (Item-KNN + Content)** | 0.0817 | 0.0802 | **0.0903** |
+| **Most-Rated Baseline** | **0.1039** | **0.0910** | 0.0865 |
+| **Content-Based (Genres + Decade + Prior)** | 0.0795 | 0.0772 | 0.0849 |
+| **Matrix Factorization (Biased SVD)** | 0.0382 | 0.0398 | 0.0466 |
+| **Item-Based CF (Residual Item-KNN)** | 0.0377 | 0.0381 | 0.0416 |
+
+**Finding:** Raising the bar to strict 5-star favorites (`rating >= 5`) flips the top of the leaderboard: **`Hybrid` (`0.0903`) overtakes `Most-Rated` (`0.0865`)** on both `NDCG@10` and `HitRate@10` (`0.3177` vs `0.3148`), because `Most-Rated` surfaces frequently watched 3-star blockbusters whereas `Hybrid`, `Cluster Cold-Start` (`0.0970`), and `Popularity (WR)` (`0.0935`) rank genuinely beloved 5-star titles higher. The relative ordering among personalized models (`Hybrid > Content-Based > MF ≈ Item-KNN`) is invariant across all three thresholds.
 
 ---
 

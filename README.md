@@ -132,7 +132,7 @@ cinematch/
 - [ ] Streamlit web application deployed to a public URL _(app integrated; ready to publish)_
 - [x] Bonus: What-If simulator
 - [x] Bonus: Smart Data Mining Assistant
-- [x] Final report (`docs/final_report.md`) and presentation slides outline (`docs/slides_outline.md`) _(ready for PDF export & demo recording)_
+- [x] Final PDF report (`docs/CineMatch_Report.pdf`) and presentation slides (`docs/CineMatch_Slides.pdf`) _(3–5 minute recorded demo pending live URL)_
 
 ---
 

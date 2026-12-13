@@ -29,6 +29,22 @@ Evaluated across **20,000 held-out test ratings** and **906 test users** with at
 2. **Why Hybrid (`Item-KNN + Content`, $\alpha = 0.2$) is the best personalized recommender:** Among personalized models, `Hybrid` achieves the highest `NDCG@10` (**0.0802**), `HitRate@10` (**0.3664**), and `MAP@10` (**0.0375**) while covering **21.34%** of the catalogue (**5.0×** `Most-Rated`'s `4.28%`) with **0.8089** personalisation (vs `0.5667` for `Most-Rated`).
 3. **Why non-personalized head baselines score high on offline `NDCG@10`:** Because the top 10% of movies hold 42.7% of all ratings in MovieLens 100K, recommending the most-rated blockbusters (`Most-Rated`, `0.0910`) or segment-specific blockbusters (`Cluster Cold-Start`, `0.0904`, best `MAP@10 = 0.0449`) maximizes offline hits at the cost of recommending only `69–109` unique movies out of `1,682`.
 
+### Relevance-Threshold Sensitivity Check (`results/threshold_sensitivity.csv`)
+
+To verify that model conclusions are not an artifact of the binary relevance cutoff `rating >= 4`, we re-evaluated held-out test `NDCG@10` across `rating >= 3` (`938` users), `rating >= 4` (`906` users), and `rating >= 5` (`702` users):
+
+| Model | `NDCG@10` (`rating >= 3`) | `NDCG@10` (`rating >= 4`, headline) | `NDCG@10` (`rating >= 5`, 5★ only) |
+| :--- | ---: | ---: | ---: |
+| **Audience Segment (Cluster Cold-Start)** | 0.0925 | 0.0904 | **0.0970** |
+| **Popularity Baseline (Bayesian WR, m=500)** | 0.0906 | 0.0866 | 0.0935 |
+| **Hybrid Recommender (Item-KNN + Content)** | 0.0817 | 0.0802 | **0.0903** |
+| **Most-Rated Baseline** | **0.1039** | **0.0910** | 0.0865 |
+| **Content-Based (Genres + Decade + Prior)** | 0.0795 | 0.0772 | 0.0849 |
+| **Matrix Factorization (Biased SVD)** | 0.0382 | 0.0398 | 0.0466 |
+| **Item-Based CF (Residual Item-KNN)** | 0.0377 | 0.0381 | 0.0416 |
+
+**Finding:** Raising the bar to strict 5-star favorites (`rating >= 5`) flips the top of the leaderboard: **`Hybrid` (`0.0903`) overtakes `Most-Rated` (`0.0865`)** on both `NDCG@10` and `HitRate@10` (`0.3177` vs `0.3148`), because `Most-Rated` surfaces frequently watched 3-star blockbusters whereas `Hybrid`, `Cluster Cold-Start` (`0.0970`), and `Popularity (WR)` (`0.0935`) rank genuinely beloved 5-star titles higher. The relative ordering among personalized models (`Hybrid > Content-Based > MF ≈ Item-KNN`) is invariant across all three thresholds.
+
 ---
 
 ## 6.2 Statistical Significance (`results/significance_tests.csv`)
