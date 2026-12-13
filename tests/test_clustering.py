@@ -13,6 +13,7 @@ from src.clustering import (
     fit_ward,
     load_cluster_model,
     name_clusters,
+    new_user_factory,
     profile_clusters,
     scale_features,
     stability,
@@ -191,3 +192,12 @@ def test_saved_model_matches_the_saved_profiles():
     assert "Sci-Fi" in assign_cluster({"genres": ["Sci-Fi"]})
     assert "Children" in assign_cluster({"genres": ["Children's"]})
     assert "Drama" in assign_cluster({"genres": ["Drama"]})
+
+
+def test_new_user_factory_keeps_shortened_users_out_of_the_fit(two_tastes, items):
+    shortened = pd.concat([two_tastes[two_tastes["user_id"] != 1], two_tastes[two_tastes["user_id"] == 1].head(3)])
+    model = new_user_factory(lambda: ClusterColdStart(k=2, m=1, items=items), two_tastes)(shortened)
+    assert 1 not in model.model.labels_.index and len(model.model.labels_) == 19
+    profile = {1: 4, 3: 5, 5: 4}  # the three ratings that are left of user 1
+    pd.testing.assert_frame_equal(model.recommend(1, 5), model.model.recommend_for_profile(profile, 5))
+    pd.testing.assert_frame_equal(model.recommend(2, 5), model.model.recommend(2, 5))  # a known user
