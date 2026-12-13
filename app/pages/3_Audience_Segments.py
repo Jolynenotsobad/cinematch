@@ -50,7 +50,15 @@ if profiles_df is not None:
     # Cold-start segment assignment + recommendations using verified ClusterColdStart model
     cluster_entry = registry.get("cluster_cold_start", {})
     cluster_model = cluster_entry.get("model")
-    if cluster_model is not None or (hasattr(__import__("src.clustering", fromlist=["assign_cluster"]), "assign_cluster")):
+    has_assign_helper = False
+    if cluster_model is None:
+        try:
+            from src import clustering as _cl_check  # noqa: E402
+
+            has_assign_helper = hasattr(_cl_check, "assign_cluster")
+        except Exception:
+            has_assign_helper = False
+    if cluster_model is not None or has_assign_helper:
         st.divider()
         st.subheader("Find Your Audience Segment & Cold-Start Picks")
         genre_choices = [g for g in config.GENRES if g != "unknown"]

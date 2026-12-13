@@ -144,3 +144,70 @@ def test_hybrid_default_scores_full_catalog_without_pool_truncation(ratings, ite
     ).fit(train)
     assert hybrid.candidate_pool is None
     assert hybrid._pool_size(10) == len(hybrid.content_model.movie_ids_)
+
+
+def test_hybrid_fast_vector_path_and_registry_roundtrip(ratings, items, tmp_path):
+    from src.app_helpers import load_model_registry, save_model_artifact
+    from src.item_knn import ItemKNN
+
+    train, val, _ = chronological_split(ratings)
+    cf = ItemKNN(k=10, shrinkage=0.0, use_residuals=True).fit(train)
+    cb = ContentBased(representation="genre_decade", prior_weight=0.5, items=items).fit(train)
+    hyb = HybridRecommender.from_fitted(cf, cb, train, alpha=0.2, norm_method="minmax", switching_threshold=10)
+
+    assert hyb._fast_cf_ is True
+    recs_user = hyb.recommend(1, k=5)
+    assert list(recs_user.columns) == ["movie_id", "score"] and len(recs_user) == 5
+    recs_prof = hyb.recommend_for_profile({1: 5.0, 2: 4.0, 3: 2.0}, k=5)
+    assert len(recs_prof) == 5 and not ({1, 2, 3} & set(recs_prof["movie_id"]))
+
+    save_model_artifact(hyb, tmp_path / "hybrid.joblib", fit_df=train, fit_split="train")
+    reg = load_model_registry(train_df=train, val_df=val, artifacts_dir=tmp_path, strict_metadata=True)
+    assert reg["hybrid"]["status"] == "loaded"
+    assert reg["hybrid"]["model"].recommend(1, k=5).equals(recs_user)
+
+
+def test_hybrid_blend_vectors_matches_blend_tables_including_unseen_items(ratings, items):
+    from src.item_knn import ItemKNN
+
+    train, _, _ = chronological_split(ratings)
+    # Add an extra movie present in `items` but unseen in `train`
+    extra = items.iloc[[0]].copy()
+    extra["movie_id"] = 999
+    items_ext = pd.concat([items, extra], ignore_index=True)
+
+    cf = ItemKNN(k=10, shrinkage=0.0, use_residuals=True).fit(train)
+    cb = ContentBased(representation="genre_decade", prior_weight=0.5, items=items_ext).fit(train)
+
+    for norm in ("minmax", "zscore"):
+        fast_hyb = HybridRecommender.from_fitted(
+            cf, cb, train, alpha=0.3, norm_method=norm, switching_threshold=None, candidate_pool=None
+        )
+        table_hyb = HybridRecommender.from_fitted(
+            cf, cb, train, alpha=0.3, norm_method=norm, switching_threshold=None, candidate_pool=len(cb.movie_ids_)
+        )
+        # Existing user parity
+        pd.testing.assert_frame_equal(
+            fast_hyb.recommend(1, k=10),
+            table_hyb.recommend(1, k=10),
+            rtol=1e-6,
+            atol=1e-6,
+        )
+        # Profile parity (exercising _score_profile + _blend_vectors directly)
+        long_profile = {m: float(5 - (i % 4)) for i, m in enumerate(range(1, 13))}
+        pd.testing.assert_frame_equal(
+            fast_hyb.recommend_for_profile(long_profile, k=10),
+            table_hyb.recommend_for_profile(long_profile, k=10),
+            rtol=1e-6,
+            atol=1e-6,
+        )
+        # Also verify switching_threshold=10 hits _blend_vectors when len(profile) >= 10
+        sw_hyb = HybridRecommender.from_fitted(
+            cf, cb, train, alpha=0.3, norm_method=norm, switching_threshold=10, candidate_pool=None
+        )
+        pd.testing.assert_frame_equal(
+            sw_hyb.recommend_for_profile(long_profile, k=10),
+            table_hyb.recommend_for_profile(long_profile, k=10),
+            rtol=1e-6,
+            atol=1e-6,
+        )

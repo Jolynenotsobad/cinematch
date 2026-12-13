@@ -35,5 +35,20 @@
     "n_factors": 10,
     "val_rmse": 1.04566,
     "val_mae": 0.82578
+  },
+  "content_based": {
+    "representation": "genre_decade",
+    "bayes_m": 500.0,
+    "prior_weight": 0.5,
+    "val_ndcg10": 0.054,
+    "val_rmse": 1.0706
+  },
+  "hybrid": {
+    "cf_backbone": "item_knn",
+    "alpha": 0.2,
+    "norm_method": "minmax",
+    "switching_threshold": 10,
+    "val_ndcg10": 0.055,
+    "val_rmse": 1.0251
   }
 }

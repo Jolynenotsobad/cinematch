@@ -151,10 +151,36 @@ def train_all_models(
     models = build_models(best_params=best_params, items_df=items, fast=fast)
     model_fit_splits: dict[str, tuple[str, pd.DataFrame]] = {}
 
-    for key, model in models.items():
+    for key, model in list(models.items()):
         m_split = "train" if (keep_cluster_on_train and key in TRAIN_ONLY_MODELS) else split
         m_df = splits[m_split]
-        model.fit(m_df)
+        if key == "hybrid" and isinstance(model, HybridRecommender):
+            backbone_key = (
+                "matrix_factorization"
+                if isinstance(model.cf_model, MatrixFactorization)
+                else "user_knn"
+                if isinstance(model.cf_model, UserKNN)
+                else "item_knn"
+            )
+            if (
+                backbone_key in model_fit_splits
+                and "content_based" in model_fit_splits
+                and model_fit_splits[backbone_key][0] == m_split
+                and model_fit_splits["content_based"][0] == m_split
+            ):
+                model = HybridRecommender.from_fitted(
+                    cf_model=models[backbone_key],
+                    content_model=models["content_based"],
+                    train=m_df,
+                    alpha=model.alpha,
+                    norm_method=model.norm_method,
+                    switching_threshold=model.switching_threshold,
+                )
+                models[key] = model
+            else:
+                model.fit(m_df)
+        else:
+            model.fit(m_df)
         out_file = artifacts_path / f"{key}.joblib"
         save_model_artifact(model, out_file, fit_df=m_df, fit_split=m_split)
         model_fit_splits[key] = (m_split, m_df)
