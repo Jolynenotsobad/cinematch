@@ -103,6 +103,9 @@ with tab_you:
             profile, _, errors = validate_profile(raw, valid_movie_ids=items["movie_id"].unique(), model_key="cluster_cold_start")
             for error in errors:
                 st.error(error)
+            if profile and max(profile.values()) < 3:
+                st.warning("None of these movies got 3 stars or more, so we do not know yet what you like. Add a movie that you enjoyed.")
+                profile = {}
         else:
             st.info("Choose at least one movie. Three or more give a better match.")
     else:
