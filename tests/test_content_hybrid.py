@@ -133,3 +133,14 @@ def test_content_based_artifact_verifies_in_app_registry(ratings, items, tmp_pat
     assert entry["model"] is not None
     recs = entry["model"].recommend(1, k=5)
     assert len(recs) == 5
+
+
+def test_hybrid_default_scores_full_catalog_without_pool_truncation(ratings, items):
+    train, _, _ = chronological_split(ratings)
+    hybrid = HybridRecommender(
+        cf_model=PopularityRecommender(m=25.0),
+        content_model=ContentBased(representation="tfidf", items=items),
+        alpha=0.5,
+    ).fit(train)
+    assert hybrid.candidate_pool is None
+    assert hybrid._pool_size(10) == len(hybrid.content_model.movie_ids_)

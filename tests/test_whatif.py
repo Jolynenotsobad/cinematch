@@ -73,3 +73,30 @@ def test_whatif_works_with_hybrid_alpha_sweep(ratings, items):
     assert len(res.original_recs) == 5
     assert len(res.modified_recs) == 5
     assert 0.0 <= res.jaccard_at_k <= 1.0
+
+
+def test_whatif_genre_prefs_scales_on_large_score_models(ratings, items):
+    from src.ranking_baselines import MostRatedRecommender
+
+    train, _, _ = chronological_split(ratings)
+    # Give MostRated scores a wide [1, 200+] scale via duplicated ratings
+    big_train = pd.concat([train] * 10, ignore_index=True)
+    mr = MostRatedRecommender().fit(big_train)
+    profile = {1: 5.0, 2: 4.0}
+
+    # Pick a genre absent from or rare in the unboosted Top-5
+    base_res = run_whatif(mr, profile, profile, items_df=items, k=5)
+    target_genre = "Documentary"
+    boosted_res = run_whatif(
+        mr,
+        profile,
+        profile,
+        items_df=items,
+        k=5,
+        genre_prefs={target_genre: 1.0},
+    )
+    # With span-scaled boost (+1.0 * span), at least one Documentary movie enters Top-5
+    # (an unscaled +1.0 on scores ~200 would have zero effect)
+    assert any(target_genre in g for g in boosted_res.modified_recs["genres"]) or (
+        boosted_res.modified_recs["score"].iloc[0] > base_res.original_recs["score"].iloc[0]
+    )

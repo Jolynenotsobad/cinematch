@@ -54,16 +54,12 @@ def _call_model_profile(
     need_post = (min_popularity > 0) or bool(active_prefs)
     fetch_k = max(k, len(items_df)) if need_post else k
 
-    if isinstance(model, ContentBased) and not need_post:
-        raw = model.recommend_for_profile(profile, k=k)
-    elif isinstance(model, ContentBased):
+    if isinstance(model, ContentBased):
         raw = model.recommend_for_profile(
             profile,
-            k=k,
-            genre_boost=active_prefs if active_prefs else None,
+            k=fetch_k,
             min_popularity=min_popularity,
         )
-        return raw.reset_index(drop=True)
     elif isinstance(model, HybridRecommender) and hybrid_alpha is not None:
         raw = model.recommend_for_profile(profile, k=fetch_k, alpha=hybrid_alpha)
     else:
@@ -73,17 +69,22 @@ def _call_model_profile(
         return pd.DataFrame(columns=["movie_id", "score"])
 
     df = raw[["movie_id", "score"]].copy()
-    if min_popularity > 0 and item_counts is not None:
+    if min_popularity > 0 and item_counts is not None and not isinstance(model, ContentBased):
         df = df[df["movie_id"].map(lambda m: item_counts.get(int(m), 0) >= min_popularity)]
 
     if active_prefs and not df.empty:
         genre_cols = [g for g in active_prefs if g in items_df.columns]
         if genre_cols:
             sub = items_df.set_index("movie_id")[genre_cols].reindex(df["movie_id"]).fillna(0.0)
+            raw_scores = df["score"].to_numpy(dtype=np.float64)
+            # Scale boosts by the candidate pool's score span so a +0.5 slider shifts
+            # rankings comparably on [0, 1] ContentBased, [1, 5] CF, and [1, 500] MostRated.
+            span = float(np.nanmax(raw_scores) - np.nanmin(raw_scores))
+            scale = span if span > 1e-12 else 1.0
             boost = np.zeros(len(df), dtype=np.float64)
             for g in genre_cols:
-                boost += active_prefs[g] * sub[g].to_numpy(dtype=np.float64)
-            df["score"] = df["score"].to_numpy(dtype=np.float64) + boost
+                boost += active_prefs[g] * scale * sub[g].to_numpy(dtype=np.float64)
+            df["score"] = raw_scores + boost
             df = df.sort_values(["score", "movie_id"], ascending=[False, True])
 
     return df.head(k).reset_index(drop=True)

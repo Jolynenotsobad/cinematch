@@ -103,6 +103,11 @@ def build_user_features(
     19 genre preference deviations, Shannon genre entropy, and time span.
     If `users` is supplied, post-hoc demographic columns (`age_bin`, `gender`,
     `occupation`) are appended for interpretation/error analysis only.
+
+    Note: ``src/clustering.py`` keeps its own ``build_user_features`` helper with
+    Role 4's clustering-specific column names (``log_count``, ``rating_std``,
+    18 bare genre names); this function implements the full schema from
+    ``docs/feature_plan.md`` without breaking Role 4's clustering pipeline.
     """
     by_user = train.groupby("user_id")
     n_ratings = by_user.size()

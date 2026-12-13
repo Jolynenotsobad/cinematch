@@ -340,7 +340,7 @@ class HybridRecommender(BaseRecommender):
         alpha: float = 0.7,
         norm_method: str = "minmax",
         switching_threshold: int | None = None,
-        candidate_pool: int = 500,
+        candidate_pool: int | None = None,
     ):
         if not (0.0 <= alpha <= 1.0):
             raise ValueError(f"alpha must be in [0, 1], got {alpha}")
@@ -351,7 +351,9 @@ class HybridRecommender(BaseRecommender):
         self.alpha = float(alpha)
         self.norm_method = norm_method
         self.switching_threshold = switching_threshold
-        self.candidate_pool = int(candidate_pool)
+        # None = score the full unseen catalogue (~1,682 movies) so _blend_tables never
+        # needs to impute tail items outside a truncated top-N pool.
+        self.candidate_pool = None if candidate_pool is None else int(candidate_pool)
 
     def fit(self, train: pd.DataFrame) -> "HybridRecommender":
         if self.cf_model is None:
@@ -405,6 +407,12 @@ class HybridRecommender(BaseRecommender):
         merged = merged.sort_values(["score", "movie_id"], ascending=[False, True]).head(k)
         return merged[["movie_id", "score"]].reset_index(drop=True)
 
+    def _pool_size(self, k: int) -> int:
+        n_items = len(self.content_model.movie_ids_)
+        if self.candidate_pool is None:
+            return max(k, n_items)
+        return max(k, self.candidate_pool)
+
     def recommend(
         self,
         user_id: int,
@@ -416,7 +424,7 @@ class HybridRecommender(BaseRecommender):
         if self.switching_threshold is not None and n_rated < self.switching_threshold:
             return self.content_model.recommend(user_id, k=k, exclude_seen=exclude_seen)
 
-        pool_k = max(k, self.candidate_pool)
+        pool_k = self._pool_size(k)
         cf_df = self.cf_model.recommend(user_id, k=pool_k, exclude_seen=exclude_seen)
         cb_df = self.content_model.recommend(user_id, k=pool_k, exclude_seen=exclude_seen)
         return self._blend_tables(cf_df, cb_df, k=k, alpha=alpha)
@@ -430,7 +438,7 @@ class HybridRecommender(BaseRecommender):
         if self.switching_threshold is not None and len(ratings) < self.switching_threshold:
             return self.content_model.recommend_for_profile(ratings, k=k)
 
-        pool_k = max(k, self.candidate_pool)
+        pool_k = self._pool_size(k)
         cf_df = self.cf_model.recommend_for_profile(ratings, k=pool_k)
         cb_df = self.content_model.recommend_for_profile(ratings, k=pool_k)
         return self._blend_tables(cf_df, cb_df, k=k, alpha=alpha)
