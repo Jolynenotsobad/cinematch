@@ -62,6 +62,15 @@ def test_stars_change_the_segment(page):
     assert not page.exception and "Drama" in page.success[0].value
 
 
+def test_only_disliked_movies_give_no_segment(page):
+    page.multiselect[0].set_value([50, 172, 181]).run()
+    for movie, stars in {50: 1, 172: 1, 181: 2}.items():
+        page.slider(key=f"segment_rating_{movie}").set_value(stars)
+    page.run()
+    assert not page.exception and not page.success and not page.dataframe
+    assert "Add a movie that you enjoyed" in page.warning[0].value
+
+
 def test_genres_can_be_picked_instead(page):
     page.radio[0].set_value("Pick genres").run()
     assert not page.exception and "Sci-Fi" in page.success[0].value
