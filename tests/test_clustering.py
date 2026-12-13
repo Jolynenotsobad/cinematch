@@ -163,6 +163,9 @@ def test_predictions_stay_in_range(model):
 def test_saved_model_matches_the_saved_profiles():
     """The app loads these files, so they must belong to the same run."""
     saved = load_cluster_model(config.ARTIFACTS / ARTIFACT)
+    app_helpers = pytest.importorskip("src.app_helpers")  # added to main by Role 6
+    entry = app_helpers.load_model_registry()["cluster_cold_start"]  # the app's own loader, with its strict checks
+    assert entry["status"] == "loaded" and entry["fit_split"] == "train"
     profiles = pd.read_csv(config.RESULTS / "cluster_profiles.csv")
     users = pd.read_csv(config.RESULTS / "user_clusters.csv")
     assert profiles.set_index("cluster")["name"].to_dict() == saved.names_
