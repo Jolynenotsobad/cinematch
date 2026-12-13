@@ -1,6 +1,6 @@
 # Assistant verification
 
-Written by `python scripts/verify_assistant.py`. The expected values are computed from the raw MovieLens files without using the assistant's tools.
+Written by `python scripts/verify_assistant.py`. The expected values are computed from the raw MovieLens files, the train split and the cluster of every user, without using the assistant's tools.
 
 **Answers from:** the keyword fallback (no API key was set)
 
@@ -15,6 +15,7 @@ Written by `python scripts/verify_assistant.py`. The expected values are compute
 | Who directed Toy Story? | I don't have that information. | don't have that information | ✓ |
 | How many users are from Egypt? | I don't have that information. | don't have that information | ✓ |
 | Which model has the best NDCG@10? | The model comparison is not available yet. | not available yet | ✓ |
-| Which cluster rates highest? | The audience segments are not available yet. | not available yet | ✓ |
+| Which cluster rates highest? | Cluster 1 (Drama & Romance viewers) has the highest average rating: 3.7. | Drama & Romance viewers, 3.7 | ✓ |
+| Which segment is the largest? | Cluster 1 (Drama & Romance viewers) has the highest number of users: 332. | Drama & Romance viewers, 332 | ✓ |
 
 The questions marked "don't have that information" are outside the dataset, so the correct behaviour is to refuse.
