@@ -173,7 +173,8 @@ class ClusterColdStart(BaseRecommender):
     def assign(self, profile: dict) -> int:
         """Cluster of a new user, given as {movie_id: rating} or {"genres": ["Comedy", ...]}.
 
-        Ratings: the nearest centroid. Activity and spread, which a short profile cannot tell, are
+        Ratings: the nearest centroid. Genre shares count what the user rated, not how much they
+        liked it, because the clusters were built the same way. Only the mean rating uses the stars. Activity and spread, which a short profile cannot tell, are
         set to the train average.
         Genres: the cluster that watches the chosen genres the most compared with the average user.
         Distance is not used here, because most features are unknown and the cluster closest to the
@@ -217,10 +218,10 @@ class ClusterColdStart(BaseRecommender):
 
 @lru_cache(maxsize=1)
 def load_cluster_model(path: Path = config.ARTIFACTS / ARTIFACT) -> ClusterColdStart:
-    """The model saved by save_all()."""
+    """The model saved by save_all(), taken out of its metadata envelope."""
     if not path.exists():
         raise FileNotFoundError(f"{path.name} is missing. Run: python -m src.clustering")
-    return joblib.load(path)
+    return joblib.load(path)["model"]
 
 
 def assign_cluster(profile: dict, model: ClusterColdStart | None = None) -> str:
@@ -231,11 +232,13 @@ def assign_cluster(profile: dict, model: ClusterColdStart | None = None) -> str:
 
 def save_all(artifacts: Path = config.ARTIFACTS, results: Path = config.RESULTS) -> ClusterColdStart:
     """Fit on train and write the model, the cluster profiles and the cluster of every user."""
+    from .app_helpers import save_model_artifact  # only needed for saving, not for using a model
+
     train, _, _ = load_splits()
     model = ClusterColdStart().fit(train)
     artifacts.mkdir(parents=True, exist_ok=True)
     results.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, artifacts / ARTIFACT, compress=3)
+    save_model_artifact(model, artifacts / ARTIFACT, fit_df=train, fit_split="train")
     profile_clusters(model.features_, model.labels_, load_users()).to_csv(results / "cluster_profiles.csv", index=False)
 
     scaled = pd.DataFrame(model.scaler_.transform(model.features_[FEATURES]), index=model.features_.index, columns=FEATURES)
