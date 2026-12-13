@@ -174,7 +174,8 @@ class ClusterColdStart(BaseRecommender):
     def assign(self, profile: dict) -> int:
         """Cluster of a new user, given as {movie_id: rating} or {"genres": ["Comedy", ...]}.
 
-        Ratings: the nearest centroid. Activity and spread, which a short profile cannot tell, are
+        Ratings: the nearest centroid. Genre shares count what the user rated, not how much they
+        liked it, because the clusters were built the same way. Only the mean rating uses the stars. Activity and spread, which a short profile cannot tell, are
         set to the train average.
         Genres: the cluster that watches the chosen genres the most compared with the average user.
         Distance is not used here, because most features are unknown and the cluster closest to the
@@ -190,10 +191,8 @@ class ClusterColdStart(BaseRecommender):
         known = {m: r for m, r in profile.items() if m in self.genres_.index}
         if not known:
             raise ValueError("Rate at least one movie from the dataset.")
-        liked = [m for m, r in known.items() if r >= config.RELEVANCE_THRESHOLD]
-        genre_movies = liked if liked else list(known)
         row = self.features_[FEATURES].mean()
-        row[GENRES] = self.genres_.loc[genre_movies].mean()
+        row[GENRES] = self.genres_.loc[list(known)].mean()
         row["mean_rating"] = float(np.mean(list(known.values())))
         scaled = self.scaler_.transform(row[FEATURES].to_frame().T.astype(float))
         return int(self.kmeans_.predict(pd.DataFrame(scaled, columns=FEATURES))[0])
@@ -220,7 +219,7 @@ class ClusterColdStart(BaseRecommender):
 
 @lru_cache(maxsize=1)
 def load_cluster_model(path: Path = config.ARTIFACTS / ARTIFACT) -> ClusterColdStart:
-    """The model saved by save_all()."""
+    """The model saved by save_all(), taken out of its metadata envelope."""
     if not path.exists():
         raise FileNotFoundError(f"{path.name} is missing. Run: python -m src.clustering")
     payload = joblib.load(path)

@@ -133,8 +133,6 @@ def test_new_users_get_the_matching_cluster(model):
     assert model.assign({1: 5, 3: 4, 7: 5}) == model.labels_[1]
     assert model.assign({"genres": ["Drama"]}) == model.labels_[11]
     assert "Drama" in assign_cluster({"genres": ["Drama"]}, model)
-    # Disliked Comedy movies should not override a liked Drama movie
-    assert model.assign({1: 1, 3: 1, 7: 1, 2: 5}) == model.labels_[11]
 
 
 def test_cluster_artifact_verifies_in_app_registry(two_tastes, items, tmp_path):
