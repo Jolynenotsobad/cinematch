@@ -121,14 +121,14 @@ cinematch/
 | Hybrid | — | — | — | — |
 
 ### Milestone Checklist
-- [ ] Data understanding, cleaning, and EDA (10+ visualizations)
-- [ ] Baselines and collaborative filtering (User-KNN, Item-KNN, Matrix Factorization)
-- [ ] Content-based and hybrid models, plus diversity re-ranking
-- [ ] User clustering (K-Means, Hierarchical, PCA) and segment interpretation
-- [ ] Evaluation, hyperparameter tuning, error analysis, and cold-start study
-- [ ] Streamlit web application deployed to a public URL
-- [ ] Bonus: What-If simulator
-- [ ] Bonus: Smart Data Mining Assistant
+- [x] Data understanding, cleaning, and EDA (15 visualizations)
+- [x] Baselines and collaborative filtering (User-KNN, Item-KNN, Matrix Factorization)
+- [x] Content-based and hybrid models, plus diversity re-ranking
+- [x] User clustering (K-Means, Hierarchical, PCA) and segment interpretation
+- [ ] Evaluation, hyperparameter tuning, error analysis, and cold-start study _(harness ready; final test evaluation pending)_
+- [ ] Streamlit web application deployed to a public URL _(app integrated; ready to publish)_
+- [x] Bonus: What-If simulator
+- [x] Bonus: Smart Data Mining Assistant
 - [ ] Final PDF report, presentation slides, and 3–5 minute recorded demo
 
 ---

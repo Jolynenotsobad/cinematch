@@ -12,7 +12,7 @@ import streamlit as st  # noqa: E402
 
 from app._shared import safe_load_all  # noqa: E402
 from src import config, llm_client  # noqa: E402
-from src.app_helpers import validate_chat_input, verify_grounded_answer  # noqa: E402
+from src.app_helpers import format_assistant_mode, validate_chat_input  # noqa: E402
 from src.assistant import AssistantTools  # noqa: E402
 
 st.set_page_config(page_title="Smart Assistant | CineMatch", page_icon="🤖", layout="wide")
@@ -31,7 +31,7 @@ tools = get_assistant_tools()
 st.title("🤖 Smart Data Mining Assistant")
 st.caption(
     "Ask natural-language questions grounded strictly in real CineMatch data, "
-    "segments, and evaluation outputs — verified so no invented or rounded numbers can appear."
+    "segments, and evaluation outputs — verified so no invented, swapped, or rounded numbers can appear."
 )
 
 if "assistant_history" not in st.session_state:
@@ -41,32 +41,18 @@ if "assistant_calls" not in st.session_state:
 
 
 def _answer_question(question: str) -> tuple[str, dict]:
-    """Answer via Role 1's tool layer and verify numeric grounding on any LLM output."""
-    kw_answer = llm_client.answer_with_keywords(question, tools)
-
-    # Phase 5 LLM hook: if an LLM wrapper is configured, enforce strict numeric post-verification
-    if hasattr(llm_client, "ask_assistant"):
-        try:
-            llm_ans = llm_client.ask_assistant(question, tools)
-            safe_text, verified = verify_grounded_answer(
-                candidate_text=llm_ans.text,
-                tool_result=llm_ans.evidence,
-                fallback_text=kw_answer.text,
-            )
-            return safe_text, {
-                "tool": llm_ans.tool if verified else kw_answer.tool,
-                "arguments": llm_ans.arguments if verified else kw_answer.arguments,
-                "numeric_guard_passed": verified,
-                "result": llm_ans.evidence if verified else kw_answer.evidence,
-            }
-        except Exception:
-            pass
-
-    return kw_answer.text, {
-        "tool": kw_answer.tool,
-        "arguments": kw_answer.arguments,
-        "mode": "deterministic_keyword_router",
-        "result": kw_answer.evidence,
+    """Call Role 1's unified ask_assistant() (Gemini + numeric/entity guards + keyword fallback)."""
+    key, model_name = llm_client.api_settings()
+    ans = llm_client.ask_assistant(question, tools)
+    from_gemini = bool(getattr(ans, "from_gemini", False))
+    mode = format_assistant_mode(from_gemini, key, model_name)
+    return ans.text, {
+        "tool": ans.tool,
+        "arguments": ans.arguments,
+        "mode": mode,
+        "from_gemini": from_gemini,
+        "complete": ans.evidence.get("complete", True) if isinstance(ans.evidence, dict) else True,
+        "result": ans.evidence,
     }
 
 

@@ -51,9 +51,15 @@ with st.sidebar:
         options=["Existing User ID", "Build Custom Profile", "Cold-Start (Favorite Genres)"],
     )
     model_keys = list(available.keys())
+    default_idx = 0
+    for pref in ("hybrid", "most_rated", "popularity"):
+        if pref in model_keys:
+            default_idx = model_keys.index(pref)
+            break
     selected_model_key = st.selectbox(
         "Recommender Model",
         options=model_keys,
+        index=default_idx,
         format_func=lambda k: available[k]["spec"].display_name,
     )
     k_raw = st.slider("Number of recommendations (K)", min_value=5, max_value=25, value=10, step=1)
@@ -201,17 +207,33 @@ elif mode == "Build Custom Profile":
             st.error("Could not compute recommendations for this profile.")
             st.caption(f"Technical detail: {exc}")
 
-# Mode 3: Cold-Start (Favorite Genres) — uses train + validation (never held-out test)
+# Mode 3: Cold-Start (Favorite Genres) — supports ClusterColdStart or Bayesian Genre Baseline
 else:
     st.markdown(
         "Brand-new user with no rating history? Choose your favorite genres to receive "
-        "cold-start recommendations computed on `train + validation`."
+        "cold-start recommendations."
     )
     genre_choices = [g for g in config.GENRES if g != "unknown"]
     picked_genres = st.multiselect("Favorite Genres", options=genre_choices, default=["Sci-Fi", "Action"])
+    cluster_entry = available.get("cluster_cold_start")
+    cold_strategy = "Bayesian Genre Popularity"
+    if cluster_entry is not None:
+        cold_strategy = st.radio(
+            "Cold-start strategy",
+            options=["Audience Segment (ClusterColdStart)", "Bayesian Genre Popularity"],
+            horizontal=True,
+        )
+
     valid_g, g_err = validate_genres(picked_genres)
     if g_err:
         st.warning(g_err)
+    elif cold_strategy == "Audience Segment (ClusterColdStart)" and cluster_entry is not None:
+        c_model = cluster_entry["model"]
+        cid = c_model.assign({"genres": valid_g})
+        seg_name = c_model.names_[cid]
+        st.info(f"Matched Audience Segment: **Cluster {cid} — {seg_name}**")
+        recs = get_recommendations_for_profile(c_model, {"genres": valid_g}, k=k, items_df=items)
+        _render_results(recs, f"Top-{k} Segment Cold-Start Recommendations ({seg_name})")
     else:
         train_val_df = pd.concat([train, val], ignore_index=True)
         recs = get_cold_start_genre_recommendations(valid_g, items_df=items, ratings_df=train_val_df, k=k)
