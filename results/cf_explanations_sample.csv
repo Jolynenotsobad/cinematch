@@ -1,0 +1,61 @@
+model,user,rank,movie_id,title,score,explanation,kind
+user_knn,1,1,868,Hearts and Minds (1996),5.0,Liked (>=4) by 2 of 2 similar neighbours (avg 4.5/5 among top neighbours).,evidence
+user_knn,1,2,1463,"Boys, Les (1997)",5.0,Liked (>=4) by 1 of 2 similar neighbours (avg 3.0/5 among top neighbours).,evidence
+user_knn,1,3,1500,Santa with Muscles (1996),5.0,Liked (>=4) by 2 of 2 similar neighbours (avg 5.0/5 among top neighbours).,evidence
+user_knn,1,4,1536,Aiqing wansui (1994),5.0,Liked (>=4) by 1 of 1 similar neighbours (avg 5.0/5 among top neighbours).,evidence
+user_knn,1,5,1594,Everest (1998),5.0,Liked (>=4) by 1 of 1 similar neighbours (avg 5.0/5 among top neighbours).,evidence
+user_knn,196,1,1233,Nénette et Boni (1996),5.0,Liked (>=4) by 3 of 4 similar neighbours (avg 4.2/5 among top neighbours).,evidence
+user_knn,196,2,868,Hearts and Minds (1996),5.0,Liked (>=4) by 3 of 3 similar neighbours (avg 4.3/5 among top neighbours).,evidence
+user_knn,196,3,1306,Delta of Venus (1994),5.0,Liked (>=4) by 1 of 1 similar neighbours (avg 5.0/5 among top neighbours).,evidence
+user_knn,196,4,1642,Some Mother's Son (1996),5.0,Liked (>=4) by 2 of 2 similar neighbours (avg 4.5/5 among top neighbours).,evidence
+user_knn,196,5,1536,Aiqing wansui (1994),5.0,Liked (>=4) by 1 of 1 similar neighbours (avg 5.0/5 among top neighbours).,evidence
+user_knn,943,1,1591,Duoluo tianshi (1995),5.0,Liked (>=4) by 1 of 1 similar neighbours (avg 4.0/5 among top neighbours).,evidence
+user_knn,943,2,1643,Angel Baby (1995),5.0,Liked (>=4) by 1 of 3 similar neighbours (avg 3.3/5 among top neighbours).,evidence
+user_knn,943,3,1463,"Boys, Les (1997)",5.0,Liked (>=4) by 1 of 1 similar neighbours (avg 5.0/5 among top neighbours).,evidence
+user_knn,943,4,1500,Santa with Muscles (1996),5.0,Liked (>=4) by 2 of 2 similar neighbours (avg 5.0/5 among top neighbours).,evidence
+user_knn,943,5,1594,Everest (1998),5.0,Liked (>=4) by 1 of 1 similar neighbours (avg 5.0/5 among top neighbours).,evidence
+user_knn,custom_profile,1,174,Raiders of the Lost Ark (1981),5.0,Liked (>=4) by 30 of 40 similar neighbours (avg 4.2/5 among top neighbours).,evidence
+user_knn,custom_profile,2,127,"Godfather, The (1972)",5.0,Liked (>=4) by 36 of 40 similar neighbours (avg 4.5/5 among top neighbours).,evidence
+user_knn,custom_profile,3,313,Titanic (1997),5.0,Liked (>=4) by 35 of 40 similar neighbours (avg 4.4/5 among top neighbours).,evidence
+user_knn,custom_profile,4,318,Schindler's List (1993),5.0,Liked (>=4) by 36 of 40 similar neighbours (avg 4.4/5 among top neighbours).,evidence
+user_knn,custom_profile,5,357,One Flew Over the Cuckoo's Nest (1975),5.0,Liked (>=4) by 37 of 40 similar neighbours (avg 4.3/5 among top neighbours).,evidence
+item_knn,1,1,169,"Wrong Trousers, The (1993)",4.8999,"Because you rated Wallace & Gromit: The Best of Aardman Animation (1996) (rated 5/5) and Usual Suspects, The (1995) (rated 5/5).",evidence
+item_knn,1,2,408,"Close Shave, A (1995)",4.8629,"Because you rated Wallace & Gromit: The Best of Aardman Animation (1996) (rated 5/5) and Usual Suspects, The (1995) (rated 5/5).",evidence
+item_knn,1,3,318,Schindler's List (1993),4.7251,"Because you rated Shawshank Redemption, The (1994) (rated 5/5) and Amadeus (1984) (rated 5/5).",evidence
+item_knn,1,4,1654,Chairman of the Board (1998),4.6867,"Because you rated Mighty Aphrodite (1995) (rated 5/5) and Full Monty, The (1997) (rated 5/5).",evidence
+item_knn,1,5,483,Casablanca (1942),4.6849,"Because you rated Amadeus (1984) (rated 5/5) and Shawshank Redemption, The (1994) (rated 5/5).",evidence
+item_knn,196,1,1122,They Made Me a Criminal (1939),4.954,"Because you rated English Patient, The (1996) (rated 5/5).",evidence
+item_knn,196,2,1558,Aparajito (1956),4.8538,"Because you rated English Patient, The (1996) (rated 5/5) and Being There (1979) (rated 5/5).",evidence
+item_knn,196,3,1595,Shopping (1994),4.7533,"Because you rated English Patient, The (1996) (rated 5/5).",evidence
+item_knn,196,4,1596,Nemesis 2: Nebula (1995),4.7533,"Because you rated English Patient, The (1996) (rated 5/5).",evidence
+item_knn,196,5,1294,Ayn Rand: A Sense of Life (1997),4.7468,"Because you rated English Patient, The (1996) (rated 5/5).",evidence
+item_knn,943,1,408,"Close Shave, A (1995)",4.5775,"Because you rated Usual Suspects, The (1995) (rated 5/5) and Godfather, The (1972) (rated 5/5).",evidence
+item_knn,943,2,169,"Wrong Trousers, The (1993)",4.5679,"Because you rated Usual Suspects, The (1995) (rated 5/5) and Princess Bride, The (1987) (rated 5/5).",evidence
+item_knn,943,3,483,Casablanca (1942),4.3792,"Because you rated Silence of the Lambs, The (1991) (rated 5/5) and Shawshank Redemption, The (1994) (rated 5/5).",evidence
+item_knn,943,4,156,Reservoir Dogs (1992),4.3774,"Because you rated Usual Suspects, The (1995) (rated 5/5) and Pulp Fiction (1994) (rated 5/5).",evidence
+item_knn,943,5,1310,"Walk in the Sun, A (1945)",4.3718,Because you rated Army of Darkness (1993) (rated 5/5) and Young Guns (1988) (rated 4/5).,evidence
+item_knn,custom_profile,1,483,Casablanca (1942),5.0,Because you rated Star Wars (1977) (rated 5/5) and Fargo (1996) (rated 5/5).,evidence
+item_knn,custom_profile,2,603,Rear Window (1954),5.0,Because you rated Fargo (1996) (rated 5/5) and Star Wars (1977) (rated 5/5).,evidence
+item_knn,custom_profile,3,657,"Manchurian Candidate, The (1962)",5.0,Because you rated Fargo (1996) (rated 5/5) and Star Wars (1977) (rated 5/5).,evidence
+item_knn,custom_profile,4,513,"Third Man, The (1949)",5.0,Because you rated Fargo (1996) (rated 5/5) and Star Wars (1977) (rated 5/5).,evidence
+item_knn,custom_profile,5,923,Raise the Red Lantern (1991),5.0,Because you rated Fargo (1996) (rated 5/5) and Toy Story (1995) (rated 5/5).,evidence
+matrix_factorization,1,1,1142,When We Were Kings (1996),4.9266,"Latent taste match with Godfather, The (1972) (rated 5/5) and Hudsucker Proxy, The (1994) (rated 5/5).",evidence
+matrix_factorization,1,2,169,"Wrong Trousers, The (1993)",4.8914,"Latent taste match with Hudsucker Proxy, The (1994) (rated 5/5) and Princess Bride, The (1987) (rated 5/5).",evidence
+matrix_factorization,1,3,408,"Close Shave, A (1995)",4.8704,"Latent taste match with Brazil (1985) (rated 5/5) and Hudsucker Proxy, The (1994) (rated 5/5).",evidence
+matrix_factorization,1,4,1449,Pather Panchali (1955),4.842,"Latent taste match with Nightmare Before Christmas, The (1993) (rated 5/5) and Pillow Book, The (1995) (rated 5/5).",evidence
+matrix_factorization,1,5,285,Secrets & Lies (1996),4.7502,Latent taste match with Big Night (1996) (rated 5/5) and Welcome to the Dollhouse (1995) (rated 5/5).,evidence
+matrix_factorization,196,1,1449,Pather Panchali (1955),4.5845,"Latent taste match with Adventures of Priscilla, Queen of the Desert, The (1994) (rated 4/5) and Mrs. Brown (Her Majesty, Mrs. Brown) (1997) (rated 4/5).",evidence
+matrix_factorization,196,2,318,Schindler's List (1993),4.5428,"Latent taste match with English Patient, The (1996) (rated 5/5) and Stand by Me (1986) (rated 5/5).",evidence
+matrix_factorization,196,3,1639,Bitter Sugar (Azucar Amargo) (1996),4.4638,Latent taste match with Being There (1979) (rated 5/5) and Harold and Maude (1971) (rated 4/5).,evidence
+matrix_factorization,196,4,408,"Close Shave, A (1995)",4.3753,"Latent taste match with Secrets & Lies (1996) (rated 5/5) and Fast, Cheap & Out of Control (1997) (rated 4/5).",evidence
+matrix_factorization,196,5,1642,Some Mother's Son (1996),4.3625,"Latent taste match with English Patient, The (1996) (rated 5/5) and Muriel's Wedding (1994) (rated 4/5).",evidence
+matrix_factorization,943,1,1449,Pather Panchali (1955),4.8921,Latent taste match with Trainspotting (1996) (rated 5/5) and Evil Dead II (1987) (rated 5/5).,evidence
+matrix_factorization,943,2,169,"Wrong Trousers, The (1993)",4.5567,"Latent taste match with Army of Darkness (1993) (rated 5/5) and Princess Bride, The (1987) (rated 5/5).",evidence
+matrix_factorization,943,3,850,"Perfect Candidate, A (1996)",4.5259,"Latent taste match with Trainspotting (1996) (rated 5/5) and Professional, The (1994) (rated 5/5).",evidence
+matrix_factorization,943,4,853,Braindead (1992),4.3958,Latent taste match with Evil Dead II (1987) (rated 5/5) and Army of Darkness (1993) (rated 5/5).,evidence
+matrix_factorization,943,5,1500,Santa with Muscles (1996),4.3644,"Latent taste match with GoodFellas (1990) (rated 5/5) and Godfather: Part II, The (1974) (rated 5/5).",evidence
+matrix_factorization,custom_profile,1,1449,Pather Panchali (1955),4.8092,Latent taste match with Fargo (1996) (rated 5/5).,evidence
+matrix_factorization,custom_profile,2,483,Casablanca (1942),4.6213,Latent taste match with Star Wars (1977) (rated 5/5) and Fargo (1996) (rated 5/5).,evidence
+matrix_factorization,custom_profile,3,318,Schindler's List (1993),4.5987,Latent taste match with Toy Story (1995) (rated 5/5) and Star Wars (1977) (rated 5/5).,evidence
+matrix_factorization,custom_profile,4,408,"Close Shave, A (1995)",4.5387,Latent taste match with Fargo (1996) (rated 5/5) and Star Wars (1977) (rated 5/5).,evidence
+matrix_factorization,custom_profile,5,169,"Wrong Trousers, The (1993)",4.5199,Latent taste match with Star Wars (1977) (rated 5/5) and Fargo (1996) (rated 5/5).,evidence

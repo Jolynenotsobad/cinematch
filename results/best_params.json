@@ -1,5 +1,16 @@
 {
-  "fit_split": "train",
+  "phase": 4,
+  "tuned_on": "val",
+  "tuned_fit_split": "train",
+  "fit_split": "train_val",
+  "selection_rule": "lowest validation RMSE; Phase 3 settings are kept unless a candidate improves validation RMSE by at least 0.001",
+  "final_refit": {
+    "n_ratings": 80000,
+    "n_users": 943,
+    "n_movies": 1611,
+    "split_hash": "e5cdaa3cb1230f83",
+    "seed": 42
+  },
   "bias_baseline": {
     "lam_item": 10.0,
     "lam_user": 15.0,
@@ -29,7 +40,8 @@
     "n_epochs": 30,
     "batch_size": 128,
     "val_rmse": 0.94838,
-    "val_mae": 0.75205
+    "val_mae": 0.75205,
+    "changed_in_phase4": false
   },
   "truncated_svd": {
     "n_factors": 10,
