@@ -1,0 +1,181 @@
+model_key,fit_split,split_hash,query_type,query_payload,rank,movie_id,score
+popularity,train,4969cd620f405ca0,user,1,1,318,3.886306352662855
+popularity,train,4969cd620f405ca0,user,1,2,100,3.868970367508391
+popularity,train,4969cd620f405ca0,user,1,3,483,3.8527110339045443
+popularity,train,4969cd620f405ca0,user,1,4,12,3.8326779508012825
+popularity,train,4969cd620f405ca0,user,1,5,357,3.8130150294529677
+popularity,train,4969cd620f405ca0,user,5,1,318,3.886306352662855
+popularity,train,4969cd620f405ca0,user,5,2,127,3.8732150307343347
+popularity,train,4969cd620f405ca0,user,5,3,64,3.8617952651833733
+popularity,train,4969cd620f405ca0,user,5,4,483,3.8527110339045443
+popularity,train,4969cd620f405ca0,user,5,5,12,3.8326779508012825
+popularity,train,4969cd620f405ca0,user,10,1,318,3.886306352662855
+popularity,train,4969cd620f405ca0,user,10,2,172,3.822635317187748
+popularity,train,4969cd620f405ca0,user,10,3,313,3.807719343382254
+popularity,train,4969cd620f405ca0,user,10,4,173,3.7914373538276713
+popularity,train,4969cd620f405ca0,user,10,5,181,3.787704372036794
+popularity,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",1,318,3.886306352662855
+popularity,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",2,174,3.873950951271393
+popularity,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",3,127,3.8732150307343347
+popularity,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",4,98,3.87269767844806
+popularity,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",5,100,3.868970367508391
+most_rated,train,4969cd620f405ca0,user,1,1,100,455.0
+most_rated,train,4969cd620f405ca0,user,1,2,258,454.0
+most_rated,train,4969cd620f405ca0,user,1,3,286,436.0
+most_rated,train,4969cd620f405ca0,user,1,4,294,428.0
+most_rated,train,4969cd620f405ca0,user,1,5,288,424.0
+most_rated,train,4969cd620f405ca0,user,5,1,258,454.0
+most_rated,train,4969cd620f405ca0,user,5,2,286,436.0
+most_rated,train,4969cd620f405ca0,user,5,3,294,428.0
+most_rated,train,4969cd620f405ca0,user,5,4,288,424.0
+most_rated,train,4969cd620f405ca0,user,5,5,300,396.0
+most_rated,train,4969cd620f405ca0,user,10,1,258,454.0
+most_rated,train,4969cd620f405ca0,user,10,2,181,438.0
+most_rated,train,4969cd620f405ca0,user,10,3,294,428.0
+most_rated,train,4969cd620f405ca0,user,10,4,288,424.0
+most_rated,train,4969cd620f405ca0,user,10,5,300,396.0
+most_rated,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",1,100,455.0
+most_rated,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",2,258,454.0
+most_rated,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",3,286,436.0
+most_rated,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",4,294,428.0
+most_rated,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",5,288,424.0
+bias_baseline,train,4969cd620f405ca0,user,1,1,318,4.5098703418917525
+bias_baseline,train,4969cd620f405ca0,user,1,2,408,4.48769707908405
+bias_baseline,train,4969cd620f405ca0,user,1,3,483,4.469864533181502
+bias_baseline,train,4969cd620f405ca0,user,1,4,169,4.459286723091633
+bias_baseline,train,4969cd620f405ca0,user,1,5,12,4.39299752333274
+bias_baseline,train,4969cd620f405ca0,user,5,1,318,4.227378579813627
+bias_baseline,train,4969cd620f405ca0,user,5,2,408,4.205205317005924
+bias_baseline,train,4969cd620f405ca0,user,5,3,483,4.187372771103377
+bias_baseline,train,4969cd620f405ca0,user,5,4,169,4.176794961013508
+bias_baseline,train,4969cd620f405ca0,user,5,5,64,4.147147202325462
+bias_baseline,train,4969cd620f405ca0,user,10,1,318,4.8174425027846715
+bias_baseline,train,4969cd620f405ca0,user,10,2,408,4.795269239976969
+bias_baseline,train,4969cd620f405ca0,user,10,3,169,4.766858883984552
+bias_baseline,train,4969cd620f405ca0,user,10,4,657,4.596756549472393
+bias_baseline,train,4969cd620f405ca0,user,10,5,114,4.589625339136678
+bias_baseline,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",1,318,4.634896303645502
+bias_baseline,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",2,408,4.6127230408378
+bias_baseline,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",3,483,4.594890494935251
+bias_baseline,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",4,169,4.584312684845383
+bias_baseline,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",5,64,4.554664926157336
+user_knn,train,4969cd620f405ca0,user,1,1,868,5.0
+user_knn,train,4969cd620f405ca0,user,1,2,1463,5.0
+user_knn,train,4969cd620f405ca0,user,1,3,1500,5.0
+user_knn,train,4969cd620f405ca0,user,1,4,1594,5.0
+user_knn,train,4969cd620f405ca0,user,1,5,1599,5.0
+user_knn,train,4969cd620f405ca0,user,5,1,1233,5.0
+user_knn,train,4969cd620f405ca0,user,5,2,1591,5.0
+user_knn,train,4969cd620f405ca0,user,5,3,916,5.0
+user_knn,train,4969cd620f405ca0,user,5,4,868,5.0
+user_knn,train,4969cd620f405ca0,user,5,5,1554,5.0
+user_knn,train,4969cd620f405ca0,user,10,1,318,5.0
+user_knn,train,4969cd620f405ca0,user,10,2,408,5.0
+user_knn,train,4969cd620f405ca0,user,10,3,251,5.0
+user_knn,train,4969cd620f405ca0,user,10,4,1142,5.0
+user_knn,train,4969cd620f405ca0,user,10,5,320,5.0
+user_knn,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",1,100,5.0
+user_knn,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",2,127,5.0
+user_knn,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",3,174,5.0
+user_knn,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",4,56,5.0
+user_knn,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",5,98,5.0
+item_knn,train,4969cd620f405ca0,user,1,1,408,4.859841999915983
+item_knn,train,4969cd620f405ca0,user,1,2,169,4.853584240680777
+item_knn,train,4969cd620f405ca0,user,1,3,318,4.7955214769725
+item_knn,train,4969cd620f405ca0,user,1,4,483,4.676408966965033
+item_knn,train,4969cd620f405ca0,user,1,5,285,4.675029672158842
+item_knn,train,4969cd620f405ca0,user,5,1,666,4.563568012937643
+item_knn,train,4969cd620f405ca0,user,5,2,408,4.5550049330657325
+item_knn,train,4969cd620f405ca0,user,5,3,169,4.521240465328123
+item_knn,train,4969cd620f405ca0,user,5,4,114,4.394777500548492
+item_knn,train,4969cd620f405ca0,user,5,5,483,4.358026877124361
+item_knn,train,4969cd620f405ca0,user,10,1,318,4.859344655630184
+item_knn,train,4969cd620f405ca0,user,10,2,408,4.807088485946971
+item_knn,train,4969cd620f405ca0,user,10,3,479,4.770541015123945
+item_knn,train,4969cd620f405ca0,user,10,4,192,4.733929748576088
+item_knn,train,4969cd620f405ca0,user,10,5,169,4.710516684464584
+item_knn,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",1,318,5.0
+item_knn,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",2,483,5.0
+item_knn,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",3,86,5.0
+item_knn,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",4,169,5.0
+item_knn,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",5,408,5.0
+matrix_factorization,train,4969cd620f405ca0,user,1,1,1449,4.871011074032114
+matrix_factorization,train,4969cd620f405ca0,user,1,2,1142,4.846560125523143
+matrix_factorization,train,4969cd620f405ca0,user,1,3,408,4.742978126093566
+matrix_factorization,train,4969cd620f405ca0,user,1,4,169,4.728335251522993
+matrix_factorization,train,4969cd620f405ca0,user,1,5,511,4.704240830642955
+matrix_factorization,train,4969cd620f405ca0,user,5,1,1449,4.835091343941625
+matrix_factorization,train,4969cd620f405ca0,user,5,2,169,4.611043259994325
+matrix_factorization,train,4969cd620f405ca0,user,5,3,408,4.569771746278905
+matrix_factorization,train,4969cd620f405ca0,user,5,4,119,4.452297174310921
+matrix_factorization,train,4969cd620f405ca0,user,5,5,114,4.442607083783689
+matrix_factorization,train,4969cd620f405ca0,user,10,1,1449,5.0
+matrix_factorization,train,4969cd620f405ca0,user,10,2,318,4.928077344406129
+matrix_factorization,train,4969cd620f405ca0,user,10,3,119,4.852493060936575
+matrix_factorization,train,4969cd620f405ca0,user,10,4,1558,4.756225824104161
+matrix_factorization,train,4969cd620f405ca0,user,10,5,169,4.7308219794596855
+matrix_factorization,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",1,1449,4.743654098084586
+matrix_factorization,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",2,318,4.628920297704812
+matrix_factorization,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",3,169,4.563134116621893
+matrix_factorization,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",4,119,4.5562584525866905
+matrix_factorization,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",5,64,4.534534012616433
+content_based,train,4969cd620f405ca0,user,1,1,483,0.9117426640703334
+content_based,train,4969cd620f405ca0,user,1,2,357,0.9080008722679681
+content_based,train,4969cd620f405ca0,user,1,3,527,0.8824793037895171
+content_based,train,4969cd620f405ca0,user,1,4,427,0.8675321493631405
+content_based,train,4969cd620f405ca0,user,1,5,178,0.8663721190983735
+content_based,train,4969cd620f405ca0,user,5,1,175,0.8444095289731923
+content_based,train,4969cd620f405ca0,user,5,2,474,0.8310231411132354
+content_based,train,4969cd620f405ca0,user,5,3,190,0.8021839659130814
+content_based,train,4969cd620f405ca0,user,5,4,191,0.7946803233362034
+content_based,train,4969cd620f405ca0,user,5,5,195,0.7922957248183133
+content_based,train,4969cd620f405ca0,user,10,1,199,0.9096144707187177
+content_based,train,4969cd620f405ca0,user,10,2,427,0.8995936186734783
+content_based,train,4969cd620f405ca0,user,10,3,479,0.8976500467032409
+content_based,train,4969cd620f405ca0,user,10,4,187,0.8866724269100097
+content_based,train,4969cd620f405ca0,user,10,5,657,0.8684851460863352
+content_based,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",1,169,0.8618480857307241
+content_based,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",2,168,0.8479592481807454
+content_based,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",3,408,0.8422405202859717
+content_based,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",4,194,0.8212799785711569
+content_based,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",5,663,0.8094185175629754
+hybrid,train,4969cd620f405ca0,user,1,1,483,0.9442020261638313
+hybrid,train,4969cd620f405ca0,user,1,2,357,0.9394831435527862
+hybrid,train,4969cd620f405ca0,user,1,3,178,0.9117442532916773
+hybrid,train,4969cd620f405ca0,user,1,4,647,0.9112498826418165
+hybrid,train,4969cd620f405ca0,user,1,5,318,0.9048817983123791
+hybrid,train,4969cd620f405ca0,user,5,1,474,0.8921196095420186
+hybrid,train,4969cd620f405ca0,user,5,2,175,0.8835963496590719
+hybrid,train,4969cd620f405ca0,user,5,3,190,0.8743831570062919
+hybrid,train,4969cd620f405ca0,user,5,4,511,0.8697434902356358
+hybrid,train,4969cd620f405ca0,user,5,5,647,0.8616618380321452
+hybrid,train,4969cd620f405ca0,user,10,1,427,0.9322142331228492
+hybrid,train,4969cd620f405ca0,user,10,2,479,0.9185256583675372
+hybrid,train,4969cd620f405ca0,user,10,3,318,0.9156734618990509
+hybrid,train,4969cd620f405ca0,user,10,4,657,0.915085934372577
+hybrid,train,4969cd620f405ca0,user,10,5,187,0.9039116041348434
+hybrid,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",1,169,0.8618480857307241
+hybrid,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",2,168,0.8479592481807454
+hybrid,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",3,408,0.8422405202859717
+hybrid,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",4,194,0.8212799785711569
+hybrid,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",5,663,0.8094185175629754
+cluster_cold_start,train,4969cd620f405ca0,user,1,1,318,4.054596527337382
+cluster_cold_start,train,4969cd620f405ca0,user,1,2,483,3.9742963344116813
+cluster_cold_start,train,4969cd620f405ca0,user,1,3,496,3.925374184663789
+cluster_cold_start,train,4969cd620f405ca0,user,1,4,169,3.9141043550619226
+cluster_cold_start,train,4969cd620f405ca0,user,1,5,408,3.9033570226532097
+cluster_cold_start,train,4969cd620f405ca0,user,5,1,318,4.054596527337382
+cluster_cold_start,train,4969cd620f405ca0,user,5,2,64,4.01275989351668
+cluster_cold_start,train,4969cd620f405ca0,user,5,3,483,3.9742963344116813
+cluster_cold_start,train,4969cd620f405ca0,user,5,4,22,3.9673563556359737
+cluster_cold_start,train,4969cd620f405ca0,user,5,5,496,3.925374184663789
+cluster_cold_start,train,4969cd620f405ca0,user,10,1,318,4.048701127671843
+cluster_cold_start,train,4969cd620f405ca0,user,10,2,427,3.9473953016071177
+cluster_cold_start,train,4969cd620f405ca0,user,10,3,187,3.9086447263412234
+cluster_cold_start,train,4969cd620f405ca0,user,10,4,479,3.8927504928639483
+cluster_cold_start,train,4969cd620f405ca0,user,10,5,14,3.8880253089767898
+cluster_cold_start,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",1,174,3.9075345573615534
+cluster_cold_start,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",2,64,3.862024742178537
+cluster_cold_start,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",3,22,3.861566041571158
+cluster_cold_start,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",4,127,3.85764936528383
+cluster_cold_start,train,4969cd620f405ca0,profile,"{""1"": 5.0, ""50"": 5.0, ""181"": 4.0}",5,96,3.836772867478361
