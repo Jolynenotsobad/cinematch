@@ -1,0 +1,4 @@
+neighbours from,RMSE,MAE,NDCG@10,different movies shown
+all users,0.9719,0.763,0.0094,337
+same cluster,1.0109,0.7908,0.0085,489
+random groups (mean of 5),1.0292,0.8074,0.0089,610

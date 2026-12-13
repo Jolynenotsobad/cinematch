@@ -135,6 +135,11 @@ def test_new_users_get_the_matching_cluster(model):
     assert "Drama" in assign_cluster({"genres": ["Drama"]}, model)
 
 
+def test_a_loved_movie_outweighs_disliked_ones(model):
+    assert model.assign({1: 1, 3: 1, 7: 1, 2: 5}) == model.labels_[11]  # three disliked comedies, one loved drama
+    assert model.assign({1: 1, 3: 1}) in model.names_  # only dislikes: still assigned
+
+
 def test_cluster_artifact_verifies_in_app_registry(two_tastes, items, tmp_path):
     from src.app_helpers import load_model_registry, save_model_artifact
 

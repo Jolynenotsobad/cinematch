@@ -47,17 +47,31 @@ The names describe a tendency: every group still watches a lot of Drama. The Ani
 
 ## 5.5 Are the segments useful for new users?
 
-`ClusterColdStart` assigns a new user to a segment from a few ratings or chosen genres and recommends the best rated movies of that segment. We tested it on validation with users the models had never seen, showing only their first 5 ratings (868 users).
+`ClusterColdStart` assigns a new user to a segment from a few ratings or chosen genres and recommends the best rated movies of that segment. In a short profile a movie counts for its genres by its stars minus 1, so one loved drama outweighs three disliked action movies. We tested it on validation with users the models had never seen, showing only their first 5 ratings (868 users).
 
 | Model | NDCG@10 | Different movies shown |
 |---|---|---|
 | Most rated | 0.064 | 66 |
 | Popularity, weighted rating (m = 100) | 0.052 | 64 |
-| Cluster cold start (m = 100) | 0.052 | 116 |
+| Cluster cold start (m = 100) | 0.053 | 122 |
 
-The segments do not improve accuracy. The cluster model is level with the weighted popularity list and significantly below the most rated list (difference -0.012, 95% interval -0.021 to -0.004). It shows almost twice as many different movies. The segments are useful for understanding the audience and for variety, not for higher accuracy. The final comparison on the test set is in the evaluation section.
+The segments do not improve accuracy. The cluster model is level with the weighted popularity list and significantly below the most rated list (difference -0.011, 95% interval -0.020 to -0.002). It shows almost twice as many different movies. The segments are useful for understanding the audience and for variety, not for higher accuracy. The final comparison on the test set is in the evaluation section.
 
-## 5.6 Limitations
+## 5.6 Are neighbours from the same segment enough?
+
+User-KNN compares a user with everybody. `ClusterUserKNN` compares only users of the same segment. To see whether the segments help the search, we also used random groups of the same sizes (average of five divisions). All models are fitted on train and measured on validation.
+
+| Neighbours from | RMSE | MAE | User pairs compared |
+|---|---|---|---|
+| All users | 0.972 | 0.763 | 100% |
+| Same segment | 1.011 | 0.791 | 27% |
+| Random groups | 1.029 | 0.807 | 27% |
+
+![RMSE and time of the three searches](../figures/clustering/06_cluster_knn.png)
+
+Searching inside the segment is about three times faster on Colab but less accurate (RMSE +0.039, 95% interval +0.031 to +0.047), and even the simple bias baseline is better (0.981). The segments still do better than random groups, so users of the same segment are more useful neighbours than random users. A similar user is found for 96.5% of the ratings, so the loss comes mainly from good neighbours who are in another segment. The app therefore keeps the normal user-KNN. The cluster search would make sense with many more users, when comparing everyone takes too long.
+
+## 5.7 Limitations
 
 - The groups overlap and are only fairly stable, so a user near a border could belong to another group.
 - The rating count influences the groups, so some differences reflect activity and not only taste.

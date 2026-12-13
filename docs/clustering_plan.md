@@ -62,7 +62,7 @@ Names come from these results, not before them. Saved as `results/cluster_profil
 ## 6. Using the clusters
 - **Cold start (`ClusterColdStart`):** a new user rates a few movies or picks genres, gets the nearest centroid, and receives the top movies of that cluster by Bayesian weighted rating. It follows `BaseRecommender`.
 - **Short profiles:** with 3 ratings, the rating count and the standard deviation say nothing about taste. `assign_cluster()` sets them to the train average, so the genres and the mean rating decide.
-- **Cluster-aware CF (Phase 4):** search for neighbours only inside the cluster, then compare accuracy and speed with the normal user-KNN.
+- **Cluster-aware CF (Phase 4):** search for neighbours only inside the cluster, then compare accuracy and speed with the normal user-KNN. Done in `src/cluster_knn.py`; the result is in section 5.6 of the report.
 
 **Test of usefulness:** `ClusterColdStart` must beat the popularity baseline on NDCG@10 for users with shortened histories. If it does not, we report that.
 
