@@ -174,9 +174,10 @@ class ClusterColdStart(BaseRecommender):
     def assign(self, profile: dict) -> int:
         """Cluster of a new user, given as {movie_id: rating} or {"genres": ["Comedy", ...]}.
 
-        Ratings: the nearest centroid. Genre shares count what the user rated, not how much they
-        liked it, because the clusters were built the same way. Only the mean rating uses the stars. Activity and spread, which a short profile cannot tell, are
-        set to the train average.
+        Ratings: the nearest centroid. A movie counts for its genres by its stars minus 1, so one
+        loved movie outweighs several disliked ones. This matters in a short profile; the clusters
+        themselves count every rating once. Activity and spread, which a short profile cannot
+        tell, are set to the train average.
         Genres: the cluster that watches the chosen genres the most compared with the average user.
         Distance is not used here, because most features are unknown and the cluster closest to the
         average user would win almost every time.
@@ -192,7 +193,10 @@ class ClusterColdStart(BaseRecommender):
         if not known:
             raise ValueError("Rate at least one movie from the dataset.")
         row = self.features_[FEATURES].mean()
-        row[GENRES] = self.genres_.loc[list(known)].mean()
+        weights = np.array(list(known.values()), dtype=float) - 1
+        if weights.sum() == 0:  # only 1-star ratings: nothing is liked, so count them equally
+            weights[:] = 1
+        row[GENRES] = np.average(self.genres_.loc[list(known)], axis=0, weights=weights)
         row["mean_rating"] = float(np.mean(list(known.values())))
         scaled = self.scaler_.transform(row[FEATURES].to_frame().T.astype(float))
         return int(self.kmeans_.predict(pd.DataFrame(scaled, columns=FEATURES))[0])
