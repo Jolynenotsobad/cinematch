@@ -38,12 +38,12 @@ at **Alamein International University** (Project 5: *Movie Recommendation & Audi
 st.subheader("Team Members & Roles")
 team_df = pd.DataFrame(
     [
-        {"Role": "Role 1", "Member": "Abdelrahman Mohamed", "Student ID": "24100577", "Responsibility": "Data & EDA Lead (+ Smart Assistant)"},
-        {"Role": "Role 2", "Member": "Ziad Khaled", "Student ID": "24100553", "Responsibility": "Collaborative Filtering Lead"},
-        {"Role": "Role 3", "Member": "Abdelrahman Bassem", "Student ID": "24100574", "Responsibility": "Content-Based, Features & What-If Lead"},
-        {"Role": "Role 4", "Member": "Youssef Elserafy", "Student ID": "24100476", "Responsibility": "Audience Mining Lead"},
-        {"Role": "Role 5", "Member": "Eslam Safwat", "Student ID": "24100503", "Responsibility": "Evaluation & Reflection Lead"},
-        {"Role": "Role 6", "Member": "Youssef Gamal", "Student ID": "24100675", "Responsibility": "Deployment & Integration Lead"},
+        {"Role": "Role 1", "Member": "Abdelrahman Mohamed", "Student ID": "24100577", "Responsibility": "Data & EDA Lead (+ Smart Assistant)", "GitHub": "@abdelrahman77mohammad-ops"},
+        {"Role": "Role 2", "Member": "Ziad Khaled", "Student ID": "24100553", "Responsibility": "Collaborative Filtering Lead", "GitHub": "@xZiadBozu"},
+        {"Role": "Role 3", "Member": "Abdelrahman Bassem", "Student ID": "24100574", "Responsibility": "Content-Based, Features & What-If Lead", "GitHub": "@Jolynenotsobad"},
+        {"Role": "Role 4", "Member": "Youssef Elserafy", "Student ID": "24100476", "Responsibility": "Audience Mining Lead", "GitHub": "@elserafyyousef4-tech"},
+        {"Role": "Role 5", "Member": "Eslam Safwat", "Student ID": "24100503", "Responsibility": "Evaluation & Reflection Lead", "GitHub": "@es-lam-ai"},
+        {"Role": "Role 6", "Member": "Youssef Gamal", "Student ID": "24100675", "Responsibility": "Deployment & Integration Lead", "GitHub": "@tarnished693-max"},
     ]
 )
 st.dataframe(team_df, use_container_width=True, hide_index=True)
