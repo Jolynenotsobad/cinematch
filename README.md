@@ -109,27 +109,30 @@ cinematch/
 
 ## 📈 Results & Project Status
 
-### Model Comparison _(to be filled after final test evaluation)_
+### Model Comparison _(Held-Out Test Set — 20,000 ratings, 906 evaluated users, refit on `train + val`)_
 
-| Model | RMSE | NDCG@10 | Precision@10 | Coverage |
-| :--- | :---: | :---: | :---: | :---: |
-| Popularity Baseline | — | — | — | — |
-| User-KNN | — | — | — | — |
-| Item-KNN | — | — | — | — |
-| Matrix Factorization | — | — | — | — |
-| Content-Based (Genre) | — | — | — | — |
-| Hybrid | — | — | — | — |
+| Model | Test RMSE | Test MAE | NDCG@10 | Precision@10 | HitRate@10 | Coverage | Diversity | Personalisation |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Most-Rated Baseline | 1.0750 | 0.8603 | **0.0910** | **0.0726** | **0.4183** | 4.28% | 0.7490 | 0.5667 |
+| Audience Segment (Cluster Cold-Start) | 1.1699 | 0.9634 | 0.0904 | 0.0698 | 0.3720 | 6.48% | 0.6409 | 0.6995 |
+| Popularity Baseline (Bayesian WR, m=500) | 1.0750 | 0.8603 | 0.0866 | 0.0702 | 0.3753 | 4.10% | 0.6469 | 0.4832 |
+| **Hybrid Recommender (Item-KNN + Content)** | 1.0576 | 0.8453 | **0.0802** | 0.0639 | 0.3664 | **21.34%** | 0.4718 | **0.8089** |
+| Content-Based (Genres + Decade + Prior) | 1.1075 | 0.8855 | 0.0772 | 0.0609 | 0.3576 | 23.66% | 0.4556 | 0.8275 |
+| Bias Baseline ($\mu + b_u + b_i$) | 0.9989 | 0.7955 | 0.0514 | 0.0482 | 0.3013 | 3.39% | **0.7574** | 0.3758 |
+| **Matrix Factorization (Biased SVD)** | **0.9683** | 0.7671 | 0.0398 | 0.0340 | 0.2384 | 13.67% | 0.6649 | 0.6757 |
+| Item-Based CF (Residual Item-KNN) | 0.9744 | **0.7665** | 0.0381 | 0.0353 | 0.2163 | **46.25%** | 0.7419 | **0.8723** |
+| User-Based CF (User-KNN) | 0.9878 | 0.7756 | 0.0120 | 0.0077 | 0.0585 | 19.08% | 0.6266 | 0.7836 |
 
 ### Milestone Checklist
 - [x] Data understanding, cleaning, and EDA (15 visualizations)
 - [x] Baselines and collaborative filtering (User-KNN, Item-KNN, Matrix Factorization)
 - [x] Content-based and hybrid models, plus diversity re-ranking
 - [x] User clustering (K-Means, Hierarchical, PCA) and segment interpretation
-- [ ] Evaluation, hyperparameter tuning, error analysis, and cold-start study _(harness ready; final test evaluation pending)_
+- [x] Evaluation, hyperparameter tuning, error analysis, and cold-start study
 - [ ] Streamlit web application deployed to a public URL _(app integrated; ready to publish)_
 - [x] Bonus: What-If simulator
 - [x] Bonus: Smart Data Mining Assistant
-- [ ] Final PDF report, presentation slides, and 3–5 minute recorded demo
+- [x] Final PDF report (`docs/CineMatch_Report.pdf`) and presentation slides (`docs/CineMatch_Slides.pdf`) _(3–5 minute recorded demo pending live URL)_
 
 ---
 
@@ -219,7 +222,15 @@ Please read our team guidelines in 👉 **[CONTRIBUTING.md](CONTRIBUTING.md)** f
 
 ## 🔍 Limitations & Future Work
 
-_A summary of at least three concrete limitations and three prioritized, technically specified future improvements will be added here after final evaluation; the complete critical reflection will be documented in the project report under `docs/`._
+**Key Concrete Limitations** (full critical reflection in [`docs/report_sections/07_limitations_future_work.md`](docs/report_sections/07_limitations_future_work.md) and [`docs/CineMatch_Report.pdf`](docs/CineMatch_Report.pdf)):
+1. **1997–1998 Historical & Demographic Skew:** All 100K ratings come from a university-skewed, ~71% male cohort between Sept 1997 and Apr 1998 — tastes do not generalize directly to modern streaming audiences.
+2. **Explicit-Only MNAR Ratings & Popularity Bias:** MovieLens 100K lacks implicit signals (impressions, clicks, watch duration), excludes true `< 20`-rating users, and concentrates 42.7% of ratings in the top 10% of movies.
+3. **Coarse 19-Genre Metadata & Offline Evaluation Gap:** 49.5% of movies carry only one genre tag (causing heavy cosine ties), and offline metrics / What-If sensitivity cannot establish online user satisfaction or causation.
+
+**Prioritized, Testable Future Improvements:**
+1. **Plot & Cast Semantic Embeddings (TMDB/IMDb + `all-MiniLM-L6-v2`):** Replace coarse 19-genre vectors to cut tie rates and test for $\ge 25\%$ cold-item (`< 5` ratings) `Recall@10` lift (paired bootstrap $p < 0.05$).
+2. **Pairwise Implicit Ranking Optimization (`BPR-MF` / Weighted ALS):** Train directly on binary relevance (`rating >= 4`) to align the loss with Top-K ranking and test for Wilcoxon-significant `NDCG@10` lift over Biased SVD.
+3. **Popularity Debiasing (IPS) & Drift-Aware Bias Modeling (`timeSVD++`):** Lift long-tail exposure@10 to $\ge 10\%$ within 3% `NDCG@10` of Hybrid and reduce the observed `+0.066★` chronological drift bias toward `0.00`.
 
 ---
 
