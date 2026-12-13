@@ -44,7 +44,12 @@ class PopularityRecommender(BaseRecommender):
         stats = train.groupby("movie_id")["rating"].agg(count="count", mean="mean")
         v, r, c = stats["count"], stats["mean"], self.global_mean_
         stats["score"] = v / (v + self.m) * r + self.m / (v + self.m) * c
-        self.item_stats_ = stats.sort_values("score", ascending=False)
+        # Explicit tie-break (score desc, count desc, movie_id asc) so rankings never depend
+        # on sort internals or on the row order of the training data.
+        stats = stats.reset_index().sort_values(
+            ["score", "count", "movie_id"], ascending=[False, False, True]
+        )
+        self.item_stats_ = stats.set_index("movie_id")
         self.seen_ = train.groupby("user_id")["movie_id"].agg(set).to_dict()
         return self
 
