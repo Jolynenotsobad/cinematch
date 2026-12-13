@@ -89,7 +89,7 @@ def test_golden_reference_catches_train_vs_train_val_split_mismatch(ratings, ite
 def test_committed_reference_predictions_if_present():
     """Once train_all.py exports results/reference_predictions.csv, verify real artifacts match it."""
     ref_path = config.RESULTS / "reference_predictions.csv"
-    if not ref_path.exists():
+    if not ref_path.exists() or not (config.DATA_SPLITS / "train.parquet").exists():
         return
     from src.data_utils import load_items, load_splits
 

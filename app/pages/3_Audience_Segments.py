@@ -8,17 +8,16 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import pandas as pd  # noqa: E402
 import plotly.express as px  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from app._shared import safe_load_all  # noqa: E402
 from src import config  # noqa: E402
-from src.app_helpers import load_csv_artifact  # noqa: E402
+from src.app_helpers import enrich_recommendations, load_csv_artifact  # noqa: E402
 
 st.set_page_config(page_title="Audience Segments | CineMatch", page_icon="👥", layout="wide")
 
-ratings, items, users, train, _, _, _ = safe_load_all()
+ratings, items, users, train, _, _, registry = safe_load_all()
 
 st.title("👥 Audience Segments (User Clustering)")
 st.caption("Behavioral user segments discovered via K-Means, Ward Hierarchical Clustering, and PCA.")
@@ -37,10 +36,10 @@ if profiles_df is not None:
             user_clusters_df,
             x="pc1",
             y="pc2",
-            color=user_clusters_df["cluster"].astype(str),
+            color=user_clusters_df["cluster_name"] if "cluster_name" in user_clusters_df.columns else user_clusters_df["cluster"].astype(str),
             hover_data=hover_cols,
             title="User Segments in PCA Space",
-            labels={"color": "Cluster", "pc1": "PC 1", "pc2": "PC 2"},
+            labels={"color": "Segment", "pc1": "PC 1", "pc2": "PC 2"},
             opacity=0.75,
         )
         fig.update_layout(height=460)
@@ -48,24 +47,48 @@ if profiles_df is not None:
     else:
         st.info("PCA 2D scatter will render automatically once `results/user_clusters.csv` includes `pc1`, `pc2`, and `cluster`.")
 
-    # Optional live segment assignment if Role 4 exposes assign_cluster in src/clustering.py
-    try:
-        from src import clustering as cl_mod  # noqa: E402
+    # Cold-start segment assignment + recommendations using verified ClusterColdStart model
+    cluster_entry = registry.get("cluster_cold_start", {})
+    cluster_model = cluster_entry.get("model")
+    if cluster_model is not None or (hasattr(__import__("src.clustering", fromlist=["assign_cluster"]), "assign_cluster")):
+        st.divider()
+        st.subheader("Find Your Audience Segment & Cold-Start Picks")
+        genre_choices = [g for g in config.GENRES if g != "unknown"]
+        picked = st.multiselect("Pick your favorite genres", options=genre_choices, default=["Sci-Fi", "Action"])
+        top_k = st.slider("Segment Top-K movies", min_value=5, max_value=15, value=10)
+        if picked and st.button("Assign Segment & Recommend", type="primary"):
+            try:
+                if cluster_model is not None:
+                    cid = cluster_model.assign({"genres": picked})
+                    seg_name = cluster_model.names_[cid]
+                    st.success(f"Assigned Segment: **Cluster {cid} — {seg_name}**")
+                    raw_recs = cluster_model.recommend_for_profile({"genres": picked}, k=top_k)
+                    enriched = enrich_recommendations(
+                        raw_recs,
+                        items_df=items,
+                        model_name=cluster_model.name,
+                        context_note=f"Top Bayesian picks in segment '{seg_name}'",
+                    )
+                    enriched.insert(0, "Rank", range(1, len(enriched) + 1))
+                    enriched["Score"] = enriched["score"].round(3)
+                    st.dataframe(
+                        enriched[["Rank", "title", "release_year", "genres", "Score", "explanation"]].rename(
+                            columns={"title": "Movie", "release_year": "Year", "genres": "Genres", "explanation": "Why Recommended"}
+                        ),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                else:
+                    from src import clustering as cl_mod  # noqa: E402
 
-        if hasattr(cl_mod, "assign_cluster"):
-            st.divider()
-            st.subheader("Find Your Audience Segment")
-            genre_choices = [g for g in config.GENRES if g != "unknown"]
-            picked = st.multiselect("Pick your favorite genres", options=genre_choices, default=["Drama", "Comedy"])
-            if picked and st.button("Assign Segment", type="primary"):
-                result = cl_mod.assign_cluster({"genres": picked})
-                st.success(f"Assigned Segment: **{result}**")
-    except Exception as exc:
-        st.warning(f"Segment assignment helper is not ready yet: {exc}")
+                    result = cl_mod.assign_cluster({"genres": picked})
+                    st.success(f"Assigned Segment: **{result}**")
+            except Exception as exc:
+                st.warning(f"Could not assign segment: {exc}")
 else:
     st.info(
         "Clustering artifacts (`results/cluster_profiles.csv` and `results/user_clusters.csv`) "
-        "will appear here automatically once **Role 4 (Youssef Elserafy)** merges Phase 3 clustering."
+        "will appear here automatically once Role 4 clustering runs."
     )
     st.subheader("Interim Audience Demographics Preview (MovieLens 100K)")
     c1, c2 = st.columns(2)

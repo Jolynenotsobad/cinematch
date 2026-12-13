@@ -89,11 +89,11 @@ ARTIFACT_MODEL_SPECS: tuple[ModelSpec, ...] = (
     ),
     ModelSpec(
         key="content_based",
-        display_name="Content-Based (TF-IDF Genres)",
+        display_name="Content-Based (Genres + Decade + Prior)",
         artifact_file="content_based.joblib",
         category="Content-Based",
         min_ratings_for_profile=1,
-        description="Matches movie genre vectors against your weighted genre profile.",
+        description="Matches movie genre + release-decade vectors with a Bayesian popularity prior.",
     ),
     ModelSpec(
         key="hybrid",
@@ -620,6 +620,15 @@ def build_item_lookup(items_df: pd.DataFrame) -> pd.DataFrame:
     return lookup.drop_duplicates(subset=["movie_id"]).set_index("movie_id")
 
 
+def format_assistant_mode(from_gemini: bool, api_key: str | None, model_name: str) -> str:
+    """Return the accurate runtime mode label based on whether Gemini actually answered."""
+    if from_gemini:
+        return f"gemini ({model_name})"
+    if api_key:
+        return "deterministic_keyword_router (gemini fallback)"
+    return "deterministic_keyword_router"
+
+
 def _resolve_movie_ids_in_text(text: str, title_map: dict[int, str]) -> str:
     """Replace 'Movie #<id>' tokens with real movie titles when available."""
     return re.sub(
@@ -698,21 +707,28 @@ def export_reference_predictions(
     out_path: Path,
     fit_split: str = "train_val",
     k: int = 5,
+    model_fit_splits: dict[str, tuple[str, pd.DataFrame]] | None = None,
 ) -> pd.DataFrame:
     """Export golden predictions from notebooks / train_all.py to link notebook runs to the app."""
-    split_hash = compute_split_hash(fit_df)
+    default_hash = compute_split_hash(fit_df)
     profile_json = json.dumps({str(int(m)): float(r) for m, r in sorted(sample_profile.items())})
     rows: list[dict[str, Any]] = []
 
     for model_key, model in models.items():
+        if model_fit_splits and model_key in model_fit_splits:
+            m_split, m_df = model_fit_splits[model_key]
+            m_hash = compute_split_hash(m_df)
+        else:
+            m_split, m_hash = fit_split, default_hash
+
         for uid in user_ids:
             recs = model.recommend(user_id=int(uid), k=k, exclude_seen=True)
             for rank, rec in enumerate(recs.itertuples(index=False), start=1):
                 rows.append(
                     {
                         "model_key": model_key,
-                        "fit_split": fit_split,
-                        "split_hash": split_hash,
+                        "fit_split": m_split,
+                        "split_hash": m_hash,
                         "query_type": "user",
                         "query_payload": str(int(uid)),
                         "rank": rank,
@@ -726,8 +742,8 @@ def export_reference_predictions(
                 rows.append(
                     {
                         "model_key": model_key,
-                        "fit_split": fit_split,
-                        "split_hash": split_hash,
+                        "fit_split": m_split,
+                        "split_hash": m_hash,
                         "query_type": "profile",
                         "query_payload": profile_json,
                         "rank": rank,
