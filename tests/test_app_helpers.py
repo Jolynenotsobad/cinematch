@@ -1,21 +1,64 @@
-"""Unit tests for Role 6 shared validation helpers and MODEL_REGISTRY."""
+"""Unit tests for Role 6 validation helpers, verified MODEL_REGISTRY, page paths, and grounding."""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
 import joblib
 import pandas as pd
 
+from src import config, llm_client
 from src.app_helpers import (
+    build_fit_splits,
     get_available_models,
     get_cold_start_genre_recommendations,
+    get_model_history_df,
+    get_recommendations_for_user,
     load_csv_artifact,
     load_model_registry,
+    save_model_artifact,
     validate_chat_input,
     validate_genres,
     validate_k,
     validate_profile,
     validate_rating,
     validate_user_id,
+    verify_grounded_answer,
 )
+from src.assistant import AssistantTools
 from src.data_utils import chronological_split
 from src.recommenders import PopularityRecommender
+
+
+def test_every_app_page_resolves_repo_root_in_clean_sys_path():
+    """Smallest test that catches wrong parents[N] when a subpage loads cold first."""
+    app_dir = config.ROOT / "app"
+    page_files = [app_dir / "app.py", app_dir / "_shared.py", *sorted((app_dir / "pages").glob("*.py"))]
+    assert len(page_files) >= 9
+
+    for page in page_files:
+        # Run in an isolated Python process with repo root stripped from sys.path,
+        # extracting and executing the page's ROOT calculation before importing `src`.
+        code = (
+            "import ast, sys\n"
+            "from pathlib import Path\n"
+            f"page = Path(r'{page}')\n"
+            f"repo = str(Path(r'{config.ROOT}').resolve()).lower()\n"
+            "sys.path[:] = [p for p in sys.path if Path(p or '.').resolve().as_posix().lower() != Path(repo).as_posix().lower()]\n"
+            "sys.path.insert(0, str(page.parent))\n"
+            "src_lines = []\n"
+            "for line in page.read_text(encoding='utf-8').splitlines():\n"
+            "    if line.startswith('import streamlit') or line.startswith('import plotly') or line.startswith('from app.'):\n"
+            "        break\n"
+            "    src_lines.append(line)\n"
+            "ns = {'__file__': str(page)}\n"
+            "exec('\\n'.join(src_lines), ns)\n"
+            "assert Path(ns['ROOT']).resolve() == Path(repo).resolve(), f'{page.name}: ROOT={ns[\"ROOT\"]}'\n"
+            "import src.app_helpers\n"
+        )
+        proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        assert proc.returncode == 0, f"{page.name} failed cold sys.path check:\n{proc.stderr}"
 
 
 def test_validate_user_id():
@@ -46,17 +89,15 @@ def test_validate_rating_and_k():
 def test_validate_profile_warnings_and_errors():
     valid_movies = [1, 2, 3, 4, 5]
 
-    # Empty profile -> error
     cleaned, warns, errs = validate_profile({}, valid_movies, model_key="user_knn")
     assert not cleaned and errs
 
-    # Unknown movie + out-of-range rating -> warnings, valid movie kept, CF low-count warning
     cleaned, warns, errs = validate_profile(
         {1: 5, 999: 4, 2: 9}, valid_movies, model_key="user_knn", min_ratings_for_cf=3
     )
     assert cleaned == {1: 5.0}
     assert not errs
-    assert len(warns) >= 3  # unknown movie, bad rating, and <3 ratings for CF
+    assert len(warns) >= 3
 
 
 def test_validate_genres_and_chat_input():
@@ -72,27 +113,130 @@ def test_validate_genres_and_chat_input():
     assert validate_chat_input("hi", calls_used=25, max_calls=25)[0] is False
 
 
-def test_model_registry_fallback_and_saved_artifact(ratings, tmp_path):
-    train, _, _ = chronological_split(ratings)
+def test_model_history_and_seen_set_agree_on_train_val(ratings, items, tmp_path):
+    """When an artifact is refit on train + val, history panel, seen_, and exclusions all match."""
+    train, val, _ = chronological_split(ratings)
+    train_val = build_fit_splits(train, val)["train_val"]
 
-    # Empty artifacts dir -> falls back to live-fitted PopularityRecommender
-    reg = load_model_registry(train_df=train, artifacts_dir=tmp_path)
-    avail = get_available_models(reg)
-    assert "popularity" in avail
-    assert reg["popularity"]["status"] == "fitted_live"
-    assert reg["user_knn"]["status"] == "missing"
+    pop = PopularityRecommender(m=15.0).fit(train_val)
+    save_model_artifact(pop, tmp_path / "popularity.joblib", fit_df=train_val, fit_split="train_val")
 
-    # Saved valid artifact -> loaded from disk
-    pop = PopularityRecommender(m=10.0).fit(train)
-    joblib.dump(pop, tmp_path / "popularity.joblib")
-    reg2 = load_model_registry(train_df=train, artifacts_dir=tmp_path)
-    assert reg2["popularity"]["status"] == "loaded"
+    reg = load_model_registry(train_df=train, val_df=val, artifacts_dir=tmp_path)
+    entry = reg["popularity"]
+    assert entry["status"] == "loaded"
+    assert entry["fit_split"] == "train_val"
 
-    # Non-BaseRecommender artifact -> marked invalid without crashing
-    joblib.dump({"not": "a model"}, tmp_path / "user_knn.joblib")
-    reg3 = load_model_registry(train_df=train, artifacts_dir=tmp_path)
-    assert reg3["user_knn"]["status"] == "invalid"
-    assert reg3["user_knn"]["model"] is None
+    hist_df, label = get_model_history_df(entry, train, val)
+    assert label == "train + validation"
+    assert len(hist_df) == len(train) + len(val)
+
+    # Every validation movie for user 1 must appear in hist_df AND be excluded from recommendations
+    uid = 1
+    val_movies = set(val.loc[val["user_id"] == uid, "movie_id"])
+    hist_movies = set(hist_df.loc[hist_df["user_id"] == uid, "movie_id"])
+    assert val_movies.issubset(hist_movies)
+    assert hist_movies == entry["model"].seen_[uid]
+
+    recs = get_recommendations_for_user(entry["model"], user_id=uid, k=10, items_df=items, exclude_seen=True)
+    assert not (set(recs["movie_id"]) & hist_movies)
+
+
+def test_registry_rejects_stale_unverified_and_incompatible_artifacts(ratings, tmp_path):
+    train, val, _ = chronological_split(ratings)
+    train_val = build_fit_splits(train, val)["train_val"]
+
+    # 1. Empty dir -> live fallbacks fitted on train + val
+    reg_live = load_model_registry(train_df=train, val_df=val, artifacts_dir=tmp_path)
+    avail = get_available_models(reg_live)
+    assert "popularity" in avail and "most_rated" in avail
+    assert reg_live["popularity"]["fit_split"] == "train_val"
+
+    # 2. Bare pickle without metadata envelope -> rejected as unverified
+    bare = PopularityRecommender().fit(train_val)
+    joblib.dump(bare, tmp_path / "user_knn.joblib")
+    reg_bare = load_model_registry(train_df=train, val_df=val, artifacts_dir=tmp_path)
+    assert reg_bare["user_knn"]["status"] == "unverified"
+    assert reg_bare["user_knn"]["model"] is None
+
+    # 3. Stale split hash (fitted on train only, but saved claiming train_val or split changed)
+    tampered_df = train_val.iloc[:-5].copy()
+    save_model_artifact(bare, tmp_path / "item_knn.joblib", fit_df=tampered_df, fit_split="train_val")
+    reg_stale = load_model_registry(train_df=train, val_df=val, artifacts_dir=tmp_path)
+    assert reg_stale["item_knn"]["status"] == "stale"
+    assert reg_stale["item_knn"]["model"] is None
+
+    # 4. Incompatible schema_version
+    bad_env = {"schema_version": 999, "model": bare, "metadata": {"schema_version": 999}}
+    joblib.dump(bad_env, tmp_path / "hybrid.joblib")
+    reg_incompat = load_model_registry(train_df=train, val_df=val, artifacts_dir=tmp_path)
+    assert reg_incompat["hybrid"]["status"] == "incompatible"
+    assert reg_incompat["hybrid"]["model"] is None
+
+
+def test_assistant_genre_quality_vs_count_and_multi_intent(ratings, items):
+    users = pd.DataFrame(
+        {"user_id": sorted(ratings["user_id"].unique()), "age": 25, "gender": "M", "occupation": "student"}
+    )
+    tools = AssistantTools(ratings, items, users)
+
+    # Compute true most-common vs highest-rated genre directly
+    gstats = tools.genre_stats()["genres"]
+    most_common = gstats[0]["genre"]
+    highest_rated = max(gstats, key=lambda r: r["mean_rating"] or 0)["genre"]
+
+    ans_common = llm_client.answer_with_keywords("What is the most common genre?", tools)
+    ans_best = llm_client.answer_with_keywords("Which genre has the highest average rating?", tools)
+    assert most_common in ans_common.text
+    assert highest_rated in ans_best.text
+    assert "average rating" in ans_best.text
+
+    # Ambiguous two-intent question -> refused rather than answering only one intent
+    ans_two = llm_client.answer_with_keywords(
+        "Which genre has the highest average rating and which model has the lowest RMSE?", tools
+    )
+    assert ans_two.tool is None and "don't have that information" in ans_two.text
+
+
+def test_verify_grounded_answer_blocks_invented_rounded_and_memory_numbers():
+    tool_res = {
+        "available": True,
+        "source": "MovieLens 100K",
+        "genres": [{"genre": "Film-Noir", "movies": 24, "ratings": 1733, "mean_rating": 3.92}],
+    }
+    fallback = "Film-Noir has 24 movies and 1,733 ratings, with an average rating of 3.92."
+
+    # Exact numbers from tool_result -> passes
+    txt, ok = verify_grounded_answer(
+        "Film-Noir leads with an average rating of 3.92 across 1,733 ratings (24 movies).",
+        tool_res,
+        fallback,
+    )
+    assert ok is True and "3.92" in txt
+
+    # Arbitrarily rounded or invented number (3.95 or ~1,700) -> blocked!
+    txt, ok = verify_grounded_answer(
+        "Film-Noir leads with an average rating of 3.95 across 1,700 ratings.",
+        tool_res,
+        fallback,
+    )
+    assert ok is False and txt == fallback
+
+    # Derived/mixed arithmetic number not in tool JSON (1733 - 24 = 1709) -> blocked!
+    txt, ok = verify_grounded_answer(
+        "Film-Noir has 1,709 more ratings than movies.",
+        tool_res,
+        fallback,
+    )
+    assert ok is False and txt == fallback
+
+    # Unavailable tool -> LLM answering from memory with a year/number is blocked!
+    unavail = {"available": False, "reason": "The model comparison is not available yet."}
+    txt, ok = verify_grounded_answer(
+        "Item-KNN usually achieves an RMSE of 0.91 on MovieLens.",
+        unavail,
+        unavail["reason"],
+    )
+    assert ok is False and txt == unavail["reason"]
 
 
 def test_cold_start_genre_recommendations(ratings, items):

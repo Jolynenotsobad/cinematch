@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -16,6 +16,7 @@ from app._shared import safe_load_all  # noqa: E402
 from src.app_helpers import (  # noqa: E402
     build_item_lookup,
     get_available_models,
+    get_model_history_df,
     get_recommendations_for_profile,
     validate_k,
     validate_profile,
@@ -23,7 +24,7 @@ from src.app_helpers import (  # noqa: E402
 
 st.set_page_config(page_title="What-If Simulator | CineMatch", page_icon="🧪", layout="wide")
 
-ratings, items, users, train, _, _, registry = safe_load_all()
+ratings, items, users, train, val, _, registry = safe_load_all()
 available = get_available_models(registry)
 item_lookup = build_item_lookup(items)
 
@@ -40,7 +41,6 @@ if not available:
     st.error("No models are available in the registry.")
     st.stop()
 
-# Sidebar settings
 with st.sidebar:
     st.header("Simulator Controls")
     model_key = st.selectbox(
@@ -50,16 +50,28 @@ with st.sidebar:
     )
     k_raw = st.slider("Top-K", min_value=5, max_value=20, value=10)
     k, _ = validate_k(k_raw)
-    base_uid = st.selectbox("Starting User Profile (from Train)", options=sorted(train["user_id"].unique().tolist())[:100])
 
-model = available[model_key]["model"]
+selected_entry = available[model_key]
+model = selected_entry["model"]
+fit_history_df, split_label = get_model_history_df(selected_entry, train, val)
 
-# Build original profile from user's top training ratings
-user_train = train.loc[train["user_id"] == int(base_uid)].sort_values("timestamp", ascending=False)
-orig_profile = dict(zip(user_train["movie_id"].astype(int), user_train["rating"].astype(float)))
+with st.sidebar:
+    base_uid = st.selectbox(
+        f"Starting User Profile ({split_label})",
+        options=sorted(fit_history_df["user_id"].unique().tolist())[:100],
+    )
+
+# Build original profile from the exact split the selected model saw
+user_hist = fit_history_df.loc[fit_history_df["user_id"] == int(base_uid)].sort_values(
+    "timestamp", ascending=False
+)
+orig_profile = dict(zip(user_hist["movie_id"].astype(int), user_hist["rating"].astype(float)))
 id_to_title = item_lookup["title"].to_dict()
 
-st.subheader(f"Step 1: Modify Ratings for User #{int(base_uid)} ({len(orig_profile)} training ratings)")
+st.subheader(
+    f"Step 1: Modify Ratings for User #{int(base_uid)} "
+    f"({len(orig_profile)} ratings in `{split_label}`)"
+)
 
 col_mod1, col_mod2 = st.columns(2)
 mod_profile = dict(orig_profile)
@@ -111,7 +123,6 @@ except Exception as exc:
     st.caption(f"Technical detail: {exc}")
     st.stop()
 
-# Compute overlap (Jaccard@K) and rank shifts
 set_orig = set(recs_orig["movie_id"])
 set_mod = set(recs_mod["movie_id"])
 union = set_orig | set_mod
@@ -141,7 +152,7 @@ with right:
         hide_index=True,
     )
 
-# Genre-mix comparison bar chart
+
 def _genre_counts(df: pd.DataFrame, label: str) -> pd.DataFrame:
     counts: dict[str, int] = {}
     for g_str in df["genres"]:

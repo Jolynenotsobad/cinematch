@@ -4,10 +4,11 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import pandas as pd  # noqa: E402
 import plotly.express as px  # noqa: E402
 import streamlit as st  # noqa: E402
 
@@ -17,6 +18,7 @@ from src.app_helpers import (  # noqa: E402
     build_item_lookup,
     get_available_models,
     get_cold_start_genre_recommendations,
+    get_model_history_df,
     get_recommendations_for_profile,
     get_recommendations_for_user,
     validate_genres,
@@ -61,7 +63,8 @@ with st.sidebar:
 
     selected_entry = available[selected_model_key]
     selected_model = selected_entry["model"]
-    st.caption(selected_entry["spec"].description)
+    fit_history_df, split_label = get_model_history_df(selected_entry, train, val)
+    st.caption(f"{selected_entry['spec'].description} (Fitted on **{split_label}**)")
 
 
 def _render_results(recs_df, heading: str):
@@ -101,9 +104,9 @@ def _render_results(recs_df, heading: str):
     st.caption("Note: Scores are model estimates based on historical MovieLens 100K ratings.")
 
 
-# Mode 1: Existing User ID
+# Mode 1: Existing User ID — history panel, model fit split, and exclusion rule use `fit_history_df`
 if mode == "Existing User ID":
-    valid_uids = sorted(train["user_id"].unique().tolist())
+    valid_uids = sorted(fit_history_df["user_id"].unique().tolist())
     col_in, col_info = st.columns([1, 2])
     with col_in:
         uid = st.number_input(
@@ -113,7 +116,7 @@ if mode == "Existing User ID":
             value=int(valid_uids[0]),
             step=1,
         )
-        exclude_seen = st.checkbox("Exclude movies already rated in training", value=True)
+        exclude_seen = st.checkbox(f"Exclude movies already rated in {split_label}", value=True)
         run_btn = st.button("Get Recommendations", type="primary")
 
     ok, err = validate_user_id(uid, valid_uids)
@@ -122,7 +125,7 @@ if mode == "Existing User ID":
         st.stop()
 
     user_hist = (
-        train.loc[train["user_id"] == int(uid)]
+        fit_history_df.loc[fit_history_df["user_id"] == int(uid)]
         .merge(items[["movie_id", "title"]], on="movie_id", how="left")
         .sort_values(["rating", "timestamp"], ascending=[False, False])
     )
@@ -132,12 +135,12 @@ if mode == "Existing User ID":
             r0 = u_row.iloc[0]
             st.markdown(
                 f"**User #{int(uid)}** · Age `{r0['age']}` · Gender `{r0['gender']}` · "
-                f"Occupation `{r0['occupation']}` · **{len(user_hist)}** training ratings "
+                f"Occupation `{r0['occupation']}` · **{len(user_hist)}** ratings in `{split_label}` "
                 f"(mean `{user_hist['rating'].mean():.2f}`)"
             )
-        with st.expander("View user's highest-rated movies in training history"):
+        with st.expander(f"View user's highest-rated movies in {split_label} history"):
             st.dataframe(
-                user_hist[["title", "rating"]].head(10).rename(columns={"title": "Movie", "rating": "Rating"}),
+                user_hist[["title", "rating"]].head(15).rename(columns={"title": "Movie", "rating": "Rating"}),
                 use_container_width=True,
                 hide_index=True,
             )
@@ -198,11 +201,11 @@ elif mode == "Build Custom Profile":
             st.error("Could not compute recommendations for this profile.")
             st.caption(f"Technical detail: {exc}")
 
-# Mode 3: Cold-Start (Favorite Genres)
+# Mode 3: Cold-Start (Favorite Genres) — uses train + validation (never held-out test)
 else:
     st.markdown(
         "Brand-new user with no rating history? Choose your favorite genres to receive "
-        "cold-start recommendations."
+        "cold-start recommendations computed on `train + validation`."
     )
     genre_choices = [g for g in config.GENRES if g != "unknown"]
     picked_genres = st.multiselect("Favorite Genres", options=genre_choices, default=["Sci-Fi", "Action"])
@@ -210,5 +213,6 @@ else:
     if g_err:
         st.warning(g_err)
     else:
-        recs = get_cold_start_genre_recommendations(valid_g, items_df=items, ratings_df=train, k=k)
+        train_val_df = pd.concat([train, val], ignore_index=True)
+        recs = get_cold_start_genre_recommendations(valid_g, items_df=items, ratings_df=train_val_df, k=k)
         _render_results(recs, f"Top-{k} Cold-Start Recommendations for {', '.join(valid_g)}")

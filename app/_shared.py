@@ -46,11 +46,11 @@ def get_splits() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     return chronological_split(ratings)
 
 
-@st.cache_resource(show_spinner="Loading trained recommenders ...")
+@st.cache_resource(show_spinner="Loading and verifying trained recommenders ...")
 def get_model_registry() -> dict:
-    """Load all available models from artifacts/ (with PopularityRecommender fallback)."""
-    train, _, _ = get_splits()
-    return load_model_registry(train_df=train, artifacts_dir=config.ARTIFACTS)
+    """Load verified models from artifacts/ (with train+val live baseline fallbacks)."""
+    train, val, _ = get_splits()
+    return load_model_registry(train_df=train, val_df=val, artifacts_dir=config.ARTIFACTS)
 
 
 def safe_load_all():

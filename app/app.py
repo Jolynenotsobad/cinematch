@@ -33,7 +33,6 @@ st.caption(
     "AIE323 Data Mining Final Project (Alamein International University)"
 )
 
-# Headline dataset KPIs
 n_users = ratings["user_id"].nunique()
 n_movies = ratings["movie_id"].nunique()
 sparsity = (1.0 - len(ratings) / (n_users * n_movies)) * 100.0
@@ -47,7 +46,7 @@ c5.metric("Ready Models", f"{len(available_models)} / {len(registry)}")
 
 st.divider()
 
-col_left, col_right = st.columns([1.3, 1.0])
+col_left, col_right = st.columns([1.2, 1.1])
 
 with col_left:
     st.subheader("Explore CineMatch")
@@ -60,7 +59,7 @@ Use the sidebar to navigate across the full data-mining application:
 3. **Audience Segments** — Inspect discovered user clusters, genre over-representation, and segment assignments.
 4. **Model Comparison** — Compare RMSE, NDCG@10, Precision@10, Coverage, Diversity, and Novelty across all models.
 5. **What-If Simulator** — Modify ratings or preferences and compare original vs. updated top-K lists live.
-6. **Smart Assistant** — Ask natural-language questions grounded in real project data and model outputs.
+6. **Smart Assistant** — Ask natural-language questions grounded strictly in real project data and tool outputs.
 7. **About** — Dataset citation, experimental protocol, limitations, and team roster.
         """
     )
@@ -71,16 +70,20 @@ with col_right:
     for key, entry in registry.items():
         spec = entry["spec"]
         status_icon = {
-            "loaded": "✅ Loaded",
+            "loaded": "✅ Verified artifact",
             "fitted_live": "⚡ Ready (live baseline)",
             "missing": "⏳ Pending artifact",
-            "invalid": "⚠️ Invalid artifact",
+            "stale": "🔄 Stale split/config",
+            "incompatible": "⚠️ Incompatible schema",
+            "unverified": "⚠️ Missing metadata",
+            "invalid": "⚠️ Invalid object",
             "error": "❌ Load error",
         }.get(entry["status"], entry["status"])
+        fit_label = {"train_val": "train + val", "train": "train"}.get(entry.get("fit_split"), "—")
         rows.append(
             {
                 "Model": spec.display_name,
-                "Category": spec.category,
+                "Fit Split": fit_label,
                 "Status": status_icon,
             }
         )
@@ -88,5 +91,6 @@ with col_right:
 
 st.info(
     f"Chronological per-user split active: **{len(train):,}** train · "
-    f"**{len(val):,}** validation · **{len(test):,}** test ratings (seed 42, zero leakage)."
+    f"**{len(val):,}** validation (**{len(train) + len(val):,}** final refit) · "
+    f"**{len(test):,}** held-out test ratings (seed 42, zero leakage)."
 )
