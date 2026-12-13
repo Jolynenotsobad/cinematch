@@ -1,7 +1,5 @@
 # Deployment & System Integration (Role 6)
 
-**Author:** Youssef Gamal (`24100675`) — Deployment & Integration Lead
-
 ## 1. Architecture & Technology Stack
 CineMatch is deployed as a multipage **Streamlit** web application (`app/app.py` and `app/pages/`) hosted on **Streamlit Community Cloud** with **Python 3.11** and pinned dependencies (`requirements.txt`). All core recommendation, clustering, evaluation, and validation logic lives in `src/`, ensuring a clean separation between UI rendering and data-mining computation.
 

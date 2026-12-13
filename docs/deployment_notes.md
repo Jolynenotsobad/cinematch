@@ -1,6 +1,5 @@
 # Deployment Notes — CineMatch (Role 6)
 
-**Owner:** Youssef Gamal (`24100675`) — Role 6: Deployment & Integration Lead  
 **Hosting Platform:** Streamlit Community Cloud (Free Tier)  
 **Repository:** `https://github.com/Jolynenotsobad/cinematch`
 

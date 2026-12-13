@@ -1,6 +1,6 @@
 """Shared app helpers: verified model registry, split parity, input validation, and grounding checks.
 
-Owner: Role 6 (Youssef Gamal)
+Owner: Role 6
 
 Kept independent of Streamlit so both notebooks, train_all.py, and pytest can
 import and test every function directly, guaranteeing train/inference parity.
