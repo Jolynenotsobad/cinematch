@@ -18,6 +18,7 @@ from __future__ import annotations
 import itertools
 import json
 import time
+import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
@@ -145,21 +146,39 @@ def _normalize_recommendations(
     train_seen: Mapping[int, set[int]] | None = None,
     k: int | None = None,
 ) -> dict[int, list[int]]:
-    """Deduplicate, exclude training history, and optionally truncate recommendations."""
+    """Deduplicate, exclude training history (warning on seen-item leakage), and optionally truncate."""
     normalized: dict[int, list[int]] = {}
+    leaked_items_total = 0
+    leaked_users_count = 0
     for raw_uid, raw_list in recommendations.items():
         uid = int(raw_uid)
         seen = train_seen.get(uid, set()) if train_seen is not None else set()
         cleaned: list[int] = []
         added: set[int] = set()
+        user_leaked = 0
         for mid in _extract_ranked_items(raw_list):
-            if mid in seen or mid in added:
+            if mid in seen:
+                user_leaked += 1
+                continue
+            if mid in added:
                 continue
             cleaned.append(mid)
             added.add(mid)
             if k is not None and len(cleaned) >= k:
                 break
+        if user_leaked > 0:
+            leaked_items_total += user_leaked
+            leaked_users_count += 1
         normalized[uid] = cleaned
+
+    if leaked_items_total > 0:
+        warnings.warn(
+            f"Seen-item leakage detected: {leaked_items_total} recommended item(s) across "
+            f"{leaked_users_count} user(s) already exist in train_history and were filtered "
+            "out before ranking evaluation. Ensure the recommender respects exclude_seen=True.",
+            UserWarning,
+            stacklevel=3,
+        )
     return normalized
 
 
@@ -605,7 +624,7 @@ def log_experiment(
     author: str = "Role5",
     seed: int = config.SEED,
     fit_seconds: float | None = None,
-    notes: str = "",
+    notes: str | None = "",
 ) -> pd.DataFrame:
     """Append one experiment run cleanly to ``results/experiments.csv``."""
     out_path = Path(experiments_path)
@@ -624,8 +643,7 @@ def log_experiment(
         if key == "model":
             continue
         row[key] = val
-    if notes:
-        row["notes"] = notes
+    row["notes"] = "" if notes is None else str(notes)
 
     new_df = pd.DataFrame([row])
     if out_path.exists() and out_path.stat().st_size > 0:
@@ -808,9 +826,10 @@ def paired_bootstrap_ci(
 
     alpha = 1.0 - ci
     ci_low, ci_high = np.quantile(boot_means, [alpha / 2.0, 1.0 - alpha / 2.0])
-    # Two-sided bootstrap p-value under shift to zero
+    # Two-sided bootstrap p-value under shift to zero with finite-sample floor
     centered = boot_means - obs_diff
-    p_value = float(np.mean(np.abs(centered) >= abs(obs_diff)))
+    count = int(np.sum(np.abs(centered) >= abs(obs_diff)))
+    p_value = float((1 + count) / (n_boot + 1))
     significant = bool(ci_low > 0.0 or ci_high < 0.0)
 
     return {
@@ -1163,8 +1182,17 @@ def evaluate_user_cold_start(
     Parameters
     ----------
     model_or_factory:
-        Either a fitted ``BaseRecommender`` supporting ``recommend_for_profile``,
-        or a callable ``factory(truncated_train_df) -> fitted BaseRecommender``.
+        Either a callable ``factory(truncated_train_df) -> fitted BaseRecommender``
+        (recommended for all collaborative / matrix-factorization models) or a
+        pre-fitted ``BaseRecommender`` supporting ``recommend_for_profile``.
+
+        .. warning::
+            Passing a pre-fitted model instance emits a ``UserWarning``. For
+            collaborative filtering or matrix-factorization models, item
+            similarities or latent factors fitted on the full ``train_df`` leak
+            information from future ratings beyond the first ``n`` ratings.
+            Always pass a ``model_factory`` that refits on ``truncated_train``
+            for leak-free cold-start evaluation of collaborative models.
     train_df, eval_df:
         Chronological training and evaluation splits.
     profile_sizes:
@@ -1173,6 +1201,17 @@ def evaluate_user_cold_start(
     sample_users:
         Optional cap on evaluated users for faster experimentation (sampled with ``seed``).
     """
+    if isinstance(model_or_factory, BaseRecommender):
+        warnings.warn(
+            "evaluate_user_cold_start() received a pre-fitted BaseRecommender instance "
+            f"({type(model_or_factory).__name__}) instead of a model_factory. "
+            "Collaborative filtering and matrix-factorization models must pass a "
+            "model_factory(truncated_train_df) -> BaseRecommender that refits on "
+            "truncated_train to avoid future-rating leakage in item similarities or "
+            "latent factors.",
+            UserWarning,
+            stacklevel=2,
+        )
     max_k = max(int(k) for k in ks)
     rel_users = sorted(
         int(u) for u in eval_df.loc[eval_df["rating"] >= rel_threshold, "user_id"].unique()

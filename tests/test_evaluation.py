@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -131,14 +132,15 @@ def test_evaluate_ranking_hand_computed_exact():
     }
     train_history = {1: {99}, 2: set(), 3: set()}
 
-    summary, per_user = evaluate_ranking(
-        recs,
-        ground_truth=gt_df,
-        train_history=train_history,
-        ks=[2, 3],
-        rel_threshold=4.0,
-        return_per_user=True,
-    )
+    with pytest.warns(UserWarning, match="Seen-item leakage"):
+        summary, per_user = evaluate_ranking(
+            recs,
+            ground_truth=gt_df,
+            train_history=train_history,
+            ks=[2, 3],
+            rel_threshold=4.0,
+            return_per_user=True,
+        )
 
     assert summary["n_evaluated_users"] == 2
     assert list(per_user.index) == [1, 2]
@@ -185,6 +187,23 @@ def test_evaluate_ranking_deduplicates_and_penalizes_missing_users():
     assert res["Recall@2"] == pytest.approx(0.5)
     assert res["NDCG@2"] == pytest.approx(0.5)
     assert res["MAP@2"] == pytest.approx(0.5)
+
+
+def test_evaluate_ranking_warns_only_on_seen_item_leakage():
+    gt = {1: {10, 20}}
+    train_history = {1: {99}}
+
+    # Clean recommendations (no seen items) must not warn
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        clean_res = evaluate_ranking({1: [10, 20]}, ground_truth=gt, train_history=train_history, ks=[2])
+    assert len(caught) == 0
+    assert clean_res["NDCG@2"] == pytest.approx(1.0)
+
+    # Leaked seen item (99) must emit UserWarning and still be filtered out before scoring
+    with pytest.warns(UserWarning, match="Seen-item leakage"):
+        leaked_res = evaluate_ranking({1: [99, 10, 20]}, ground_truth=gt, train_history=train_history, ks=[2])
+    assert leaked_res["NDCG@2"] == pytest.approx(1.0)
 
 
 # ---------------------------------------------------------------------------
@@ -304,6 +323,25 @@ def test_tune_logs_to_experiments_csv_and_appends_cleanly(ratings, items, tmp_pa
     assert logged_after.iloc[-1]["seed"] == 42
 
 
+def test_log_experiment_fixed_csv_schema_with_and_without_notes(tmp_path):
+    exp_csv = tmp_path / "schema_experiments.csv"
+    metrics = {"RMSE": 1.05, "NDCG@10": 0.25}
+
+    df1 = log_experiment("m1", {"k": 10}, metrics, experiments_path=exp_csv, notes="")
+    cols1 = list(df1.columns)
+    assert "notes" in cols1
+
+    df2 = log_experiment("m2", {"k": 20}, metrics, experiments_path=exp_csv, notes=None)
+    assert list(df2.columns) == cols1
+
+    df3 = log_experiment("m3", {"k": 30}, metrics, experiments_path=exp_csv, notes="added note")
+    assert list(df3.columns) == cols1
+
+    reloaded = pd.read_csv(exp_csv, keep_default_na=False)
+    assert list(reloaded.columns) == cols1
+    assert list(reloaded["notes"]) == ["", "", "added note"]
+
+
 # ---------------------------------------------------------------------------
 # 5. Statistical significance tests
 # ---------------------------------------------------------------------------
@@ -318,6 +356,14 @@ def test_paired_bootstrap_and_wilcoxon_detect_difference_and_tie():
     assert boot["ci_low"] > 0.0
     assert boot["significant"] is True
     assert boot["n_users"] == 40
+    assert boot["p_value"] >= 1.0 / (500 + 1)
+    assert boot["p_value"] > 0.0
+
+    # Constant positive difference -> centered bootstrap diffs are all 0 -> count=0 -> exact floor 1/(n_boot+1)
+    const_a = np.ones(20, dtype=float)
+    const_b = np.zeros(20, dtype=float)
+    boot_floor = paired_bootstrap_ci(const_a, const_b, n_boot=200, seed=config.SEED)
+    assert boot_floor["p_value"] == pytest.approx(1.0 / 201.0)
 
     wilc = wilcoxon_paired_test(scores_better, scores_worse)
     assert wilc["p_value"] < 0.001
@@ -385,15 +431,30 @@ def test_user_and_item_cold_start_helpers(ratings):
     train, val, _ = chronological_split(ratings)
     model = MostRatedRecommender().fit(train)
 
-    user_cs = evaluate_user_cold_start(
-        model,
-        train,
-        val,
-        profile_sizes=(0, 1, 3, 5, 10, 20),
-        ks=(10,),
-    )
+    with pytest.warns(UserWarning, match="model_factory"):
+        user_cs = evaluate_user_cold_start(
+            model,
+            train,
+            val,
+            profile_sizes=(0, 1, 3, 5, 10, 20),
+            ks=(10,),
+        )
     assert list(user_cs["n_ratings"]) == [0, 1, 3, 5, 10, 20]
     assert "NDCG@10" in user_cs.columns
+
+    # Passing a model_factory refits on truncated_train without emitting a leakage warning
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        user_cs_factory = evaluate_user_cold_start(
+            lambda truncated_train: MostRatedRecommender().fit(truncated_train),
+            train,
+            val,
+            profile_sizes=(0, 5),
+            ks=(10,),
+        )
+    assert not any(issubclass(w.category, UserWarning) for w in caught)
+    assert list(user_cs_factory["n_ratings"]) == [0, 5]
+    assert "NDCG@10" in user_cs_factory.columns
 
     # Force a cold item (< 5 training ratings) in a small split to test item cold-start
     item_counts = train.groupby("movie_id").size()
