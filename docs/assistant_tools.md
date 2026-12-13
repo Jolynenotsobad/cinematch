@@ -31,18 +31,30 @@ model,RMSE,MAE,NDCG@10,Precision@10,Coverage
 cluster,name,size,mean_rating,top_genres
 ```
 
+## With Gemini
+
+`ask_assistant(question, tools)` in `src/llm_client.py` works in three steps:
+
+1. Gemini must choose a tool or `cannot_answer`. It cannot reply freely.
+2. Our code runs the tool. If the information does not exist, the user is told so directly and Gemini is not asked to write anything.
+3. Gemini writes a short reply from the result. Every number in the reply must be in the result, otherwise a fixed template replaces it.
+
+The number check cannot catch everything: a reply could use a correct number in a wrong sentence. The app therefore shows the tool result under every answer.
+
+**Setup:** put `GEMINI_API_KEY` in `.streamlit/secrets.toml` or in the app's Secrets. Never commit it. The default model is `gemini-3.5-flash-lite`; set `GEMINI_MODEL` to use another one. The question is sent to Google, together with the tool result.
+
 ## Keyword fallback
 
-`answer_with_keywords(question, tools)` in `src/llm_client.py` works without an API key. It chooses a tool from the words of the question. If a word is not understood it refuses, because a partly understood question would get a correct number for the wrong question. For example, "How many users are from Egypt?" is refused and is not answered with the total number of users.
+`answer_with_keywords(question, tools)` in `src/llm_client.py` works without an API key, and is also used when Gemini fails. It chooses a tool from the words of the question. If a word is not understood it refuses, because a partly understood question would get a correct number for the wrong question. For example, "How many users are from Egypt?" is refused and is not answered with the total number of users.
 
 ## Try it
 
 ```python
 from src.assistant import AssistantTools
-from src.llm_client import answer_with_keywords
+from src.llm_client import ask_assistant
 
 tools = AssistantTools.load()
-answer = answer_with_keywords("What are the top 5 comedy movies?", tools)
+answer = ask_assistant("What are the top 5 comedy movies?", tools)
 print(answer.text)
 print(answer.tool, answer.arguments)  # the evidence behind the answer
 ```
