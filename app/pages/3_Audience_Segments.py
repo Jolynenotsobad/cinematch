@@ -1,4 +1,4 @@
-"""Audience Segments (User Clustering) page (Role 6 + Role 4)."""
+"""Audience Segments (User Clustering) page (Role 4 + Role 6)."""
 from __future__ import annotations
 
 import sys
@@ -13,100 +13,123 @@ import streamlit as st  # noqa: E402
 
 from app._shared import safe_load_all  # noqa: E402
 from src import config  # noqa: E402
-from src.app_helpers import enrich_recommendations, load_csv_artifact  # noqa: E402
+from src.app_helpers import enrich_recommendations, load_csv_artifact, validate_profile  # noqa: E402
+from src.clustering import GENRES, genre_profile, liked_genres, segment_movies  # noqa: E402
+
+COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"]  # one fixed color per segment
+MAX_MOVIES = 10
+POPULAR = 300  # movies offered for rating, so that most people know some of them
 
 st.set_page_config(page_title="Audience Segments | CineMatch", page_icon="👥", layout="wide")
 
-ratings, items, users, train, _, _, registry = safe_load_all()
+_, items, _, train, _, _, registry = safe_load_all()
 
-st.title("👥 Audience Segments (User Clustering)")
-st.caption("Behavioral user segments discovered via K-Means, Ward Hierarchical Clustering, and PCA.")
+st.title("👥 Audience Segments")
 
-profiles_df, prof_err = load_csv_artifact(config.RESULTS / "cluster_profiles.csv")
-user_clusters_df, uc_err = load_csv_artifact(config.RESULTS / "user_clusters.csv")
+profiles, _ = load_csv_artifact(config.RESULTS / "cluster_profiles.csv")
+user_clusters, _ = load_csv_artifact(config.RESULTS / "user_clusters.csv")
+model = registry.get("cluster_cold_start", {}).get("model")
 
-if profiles_df is not None:
-    st.subheader("Discovered Segment Profiles")
-    st.dataframe(profiles_df, use_container_width=True, hide_index=True)
+if profiles is None or model is None:
+    st.info("The segments are not available. Run `python -m src.clustering` to create them.")
+    st.stop()
 
-    if user_clusters_df is not None and {"pc1", "pc2", "cluster"}.issubset(user_clusters_df.columns):
-        st.subheader("2D PCA Projection of User Segments")
-        hover_cols = [c for c in ["user_id", "cluster_name", "mean_rating", "rating_count"] if c in user_clusters_df.columns]
-        fig = px.scatter(
-            user_clusters_df,
-            x="pc1",
-            y="pc2",
-            color=user_clusters_df["cluster_name"] if "cluster_name" in user_clusters_df.columns else user_clusters_df["cluster"].astype(str),
-            hover_data=hover_cols,
-            title="User Segments in PCA Space",
-            labels={"color": "Segment", "pc1": "PC 1", "pc2": "PC 2"},
-            opacity=0.75,
-        )
-        fig.update_layout(height=460)
-        st.plotly_chart(fig, use_container_width=True)
-    else:
-        st.info("PCA 2D scatter will render automatically once `results/user_clusters.csv` includes `pc1`, `pc2`, and `cluster`.")
+names = profiles.set_index("cluster")["name"].to_dict()
+color_of = {name: COLORS[i % len(COLORS)] for i, name in enumerate(names.values())}
+titles = items.set_index("movie_id")["title"]
+st.caption(f"{len(names)} groups of users with similar taste, found by K-Means in the train ratings.")
 
-    # Cold-start segment assignment + recommendations using verified ClusterColdStart model
-    cluster_entry = registry.get("cluster_cold_start", {})
-    cluster_model = cluster_entry.get("model")
-    has_assign_helper = False
-    if cluster_model is None:
-        try:
-            from src import clustering as _cl_check  # noqa: E402
+tab_segments, tab_compare, tab_you = st.tabs(["The segments", "Compare them", "Find your segment"])
 
-            has_assign_helper = hasattr(_cl_check, "assign_cluster")
-        except Exception:
-            has_assign_helper = False
-    if cluster_model is not None or has_assign_helper:
-        st.divider()
-        st.subheader("Find Your Audience Segment & Cold-Start Picks")
-        genre_choices = [g for g in config.GENRES if g != "unknown"]
-        picked = st.multiselect("Pick your favorite genres", options=genre_choices, default=["Sci-Fi", "Action"])
-        top_k = st.slider("Segment Top-K movies", min_value=5, max_value=15, value=10)
-        if picked and st.button("Assign Segment & Recommend", type="primary"):
-            try:
-                if cluster_model is not None:
-                    cid = cluster_model.assign({"genres": picked})
-                    seg_name = cluster_model.names_[cid]
-                    st.success(f"Assigned Segment: **Cluster {cid} — {seg_name}**")
-                    raw_recs = cluster_model.recommend_for_profile({"genres": picked}, k=top_k)
-                    enriched = enrich_recommendations(
-                        raw_recs,
-                        items_df=items,
-                        model_name=cluster_model.name,
-                        context_note=f"Top Bayesian picks in segment '{seg_name}'",
-                    )
-                    enriched.insert(0, "Rank", range(1, len(enriched) + 1))
-                    enriched["Score"] = enriched["score"].round(3)
-                    st.dataframe(
-                        enriched[["Rank", "title", "release_year", "genres", "Score", "explanation"]].rename(
-                            columns={"title": "Movie", "release_year": "Year", "genres": "Genres", "explanation": "Why Recommended"}
-                        ),
-                        use_container_width=True,
-                        hide_index=True,
-                    )
-                else:
-                    from src import clustering as cl_mod  # noqa: E402
-
-                    result = cl_mod.assign_cluster({"genres": picked})
-                    st.success(f"Assigned Segment: **{result}**")
-            except Exception as exc:
-                st.warning(f"Could not assign segment: {exc}")
-else:
-    st.info(
-        "Clustering artifacts (`results/cluster_profiles.csv` and `results/user_clusters.csv`) "
-        "will appear here automatically once Role 4 clustering runs."
+with tab_segments:
+    total = int(profiles["size"].sum())
+    for start in range(0, len(profiles), 2):
+        for column, row in zip(st.columns(2), profiles.iloc[start : start + 2].itertuples()):
+            with column, st.container(border=True):
+                users_in = int(row.size)
+                st.subheader(row.name)
+                a, b, c = st.columns(3)
+                a.metric(f"Users ({users_in / total:.0%})", users_in)
+                b.metric("Average rating", f"{row.mean_rating:.2f}")
+                c.metric("Ratings per user", row.median_ratings)
+                st.markdown(f"**Watches more than average:** {row.top_genres}")
+                st.markdown(f"**Best rated here:** {'; '.join(titles[m] for m in segment_movies(model, row.cluster, 3))}")
+                st.caption(f"Median age {row.median_age}, {row.percent_women}% women, most common occupation: {row.top_occupation}")
+    st.caption(
+        "x2.0 means that the genre takes twice the share it has for the average user. Age, gender and occupation "
+        "were not used to build the segments. The segments overlap, so a name describes a tendency and not a fixed type of person."
     )
-    st.subheader("Interim Audience Demographics Preview (MovieLens 100K)")
-    c1, c2 = st.columns(2)
-    with c1:
-        occ = users["occupation"].value_counts().head(12).reset_index()
-        occ.columns = ["Occupation", "Users"]
-        fig_occ = px.bar(occ, x="Users", y="Occupation", orientation="h", title="Top 12 User Occupations")
-        fig_occ.update_layout(height=380, yaxis={"categoryorder": "total ascending"})
-        st.plotly_chart(fig_occ, use_container_width=True)
-    with c2:
-        fig_age = px.histogram(users, x="age", color="gender", nbins=25, barmode="overlay", title="Age Distribution by Gender")
-        fig_age.update_layout(height=380)
-        st.plotly_chart(fig_age, use_container_width=True)
+
+with tab_compare:
+    chosen = st.selectbox("Segment", list(names.values()))
+    cluster = next(c for c, name in names.items() if name == chosen)
+    share = genre_profile(model, cluster)
+    fig = px.bar(
+        share, x="ratio", y="genre", orientation="h", text=share["ratio"].map("x{:.1f}".format),
+        labels={"ratio": "Share compared with the average user (1 = average)", "genre": ""},
+        hover_data={"ratio": ":.2f", "in_segment": ":.1%", "all_users": ":.1%", "genre": False},
+        title=f"What {chosen} watch more and less",
+    )
+    fig.update_traces(marker_color=color_of[chosen], textposition="outside", cliponaxis=False)
+    fig.add_vline(x=1, line_color="#666666", line_width=1)
+    fig.update_layout(height=470, yaxis={"categoryorder": "total ascending"})
+    st.plotly_chart(fig, use_container_width=True)
+
+    if user_clusters is not None and {"pc1", "pc2", "cluster_name"} <= set(user_clusters.columns):
+        fig = px.scatter(
+            user_clusters, x="pc1", y="pc2", color="cluster_name", color_discrete_map=color_of,
+            category_orders={"cluster_name": list(names.values())},
+            hover_data=["user_id", "mean_rating", "rating_count"], opacity=0.7,
+            labels={"cluster_name": "Segment", "pc1": "Component 1", "pc2": "Component 2"},
+            title="Every user on two principal components",
+        )
+        fig.update_traces(marker_size=6)
+        fig.update_layout(height=470, legend={"orientation": "h", "y": -0.18})
+        st.plotly_chart(fig, use_container_width=True)
+        st.caption(f"Each dot is one user. The two components show {model.pca_.explained_variance_ratio_.sum():.0%} of the differences, so part of what separates the segments is not visible here.")
+
+with tab_you:
+    how = st.radio("How do you want to start?", ["Rate movies", "Pick genres"], horizontal=True)
+    profile: dict = {}
+    if how == "Rate movies":
+        popular = train["movie_id"].value_counts().head(POPULAR).index.tolist()
+        picked = st.multiselect(
+            f"Movies you have seen (up to {MAX_MOVIES})", popular, max_selections=MAX_MOVIES,
+            format_func=lambda m: titles.get(m, str(m)), placeholder="Type a title",
+        )
+        columns = st.columns(2)
+        raw = {m: columns[i % 2].slider(titles[m], 1, 5, 4, key=f"segment_rating_{m}") for i, m in enumerate(picked)}
+        if raw:
+            profile, _, errors = validate_profile(raw, valid_movie_ids=items["movie_id"].unique(), model_key="cluster_cold_start")
+            for error in errors:
+                st.error(error)
+        else:
+            st.info("Choose at least one movie. Three or more give a better match.")
+    else:
+        genres = st.multiselect("Genres you like", GENRES, default=["Sci-Fi"])
+        if genres:
+            profile = {"genres": genres}
+        else:
+            st.info("Choose at least one genre.")
+
+    if profile:
+        cluster = model.assign(profile)
+        st.success(f"Your segment: **{names[cluster]}**")
+        if "genres" not in profile:
+            st.write(f"Your ratings point to **{', '.join(liked_genres(model, profile))}**. Movies with more stars count more.")
+        picks = enrich_recommendations(
+            model.recommend_for_profile(profile, k=10), items_df=items, model_name=model.name,
+            context_note=f"Highly rated by {names[cluster]}",
+        )
+        picks.insert(0, "Rank", range(1, len(picks) + 1))
+        picks["score"] = picks["score"].round(2)
+        st.dataframe(
+            picks[["Rank", "title", "release_year", "genres", "score"]].rename(
+                columns={"title": "Movie", "release_year": "Year", "genres": "Genres", "score": "Score in the segment"}
+            ),
+            use_container_width=True, hide_index=True, column_config={"Year": st.column_config.NumberColumn(format="%d")},
+        )
+        st.caption(
+            "These are the best rated movies of the segment, pulled towards the average when a movie has few ratings there. "
+            "In our tests this list was more varied than the most rated movies, but not more accurate."
+        )
