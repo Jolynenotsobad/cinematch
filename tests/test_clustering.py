@@ -133,6 +133,20 @@ def test_new_users_get_the_matching_cluster(model):
     assert model.assign({1: 5, 3: 4, 7: 5}) == model.labels_[1]
     assert model.assign({"genres": ["Drama"]}) == model.labels_[11]
     assert "Drama" in assign_cluster({"genres": ["Drama"]}, model)
+    # Disliked Comedy movies should not override a liked Drama movie
+    assert model.assign({1: 1, 3: 1, 7: 1, 2: 5}) == model.labels_[11]
+
+
+def test_cluster_artifact_verifies_in_app_registry(two_tastes, items, tmp_path):
+    from src.app_helpers import load_model_registry, save_model_artifact
+
+    fitted = ClusterColdStart(k=2, m=1, items=items).fit(two_tastes)
+    save_model_artifact(fitted, tmp_path / ARTIFACT, fit_df=two_tastes, fit_split="train")
+    registry = load_model_registry(train_df=two_tastes, artifacts_dir=tmp_path, strict_metadata=True)
+    entry = registry["cluster_cold_start"]
+    assert entry["status"] == "loaded"
+    assert entry["model"] is not None
+    assert len(entry["model"].recommend_for_profile({1: 5, 3: 4}, k=3)) == 3
 
 
 @pytest.mark.parametrize("profile", [{}, {999: 5}, {"genres": []}, {"genres": ["Cooking"]}])

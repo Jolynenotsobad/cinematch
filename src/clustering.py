@@ -19,6 +19,7 @@ from sklearn.metrics import adjusted_rand_score, calinski_harabasz_score, davies
 from sklearn.preprocessing import StandardScaler
 
 from . import config
+from .app_helpers import save_model_artifact
 from .data_utils import load_items, load_splits, load_users
 from .recommenders import BaseRecommender
 
@@ -189,8 +190,10 @@ class ClusterColdStart(BaseRecommender):
         known = {m: r for m, r in profile.items() if m in self.genres_.index}
         if not known:
             raise ValueError("Rate at least one movie from the dataset.")
+        liked = [m for m, r in known.items() if r >= config.RELEVANCE_THRESHOLD]
+        genre_movies = liked if liked else list(known)
         row = self.features_[FEATURES].mean()
-        row[GENRES] = self.genres_.loc[list(known)].mean()
+        row[GENRES] = self.genres_.loc[genre_movies].mean()
         row["mean_rating"] = float(np.mean(list(known.values())))
         scaled = self.scaler_.transform(row[FEATURES].to_frame().T.astype(float))
         return int(self.kmeans_.predict(pd.DataFrame(scaled, columns=FEATURES))[0])
@@ -220,7 +223,10 @@ def load_cluster_model(path: Path = config.ARTIFACTS / ARTIFACT) -> ClusterColdS
     """The model saved by save_all()."""
     if not path.exists():
         raise FileNotFoundError(f"{path.name} is missing. Run: python -m src.clustering")
-    return joblib.load(path)
+    payload = joblib.load(path)
+    if isinstance(payload, dict) and "model" in payload:
+        return payload["model"]
+    return payload
 
 
 def assign_cluster(profile: dict, model: ClusterColdStart | None = None) -> str:
@@ -235,7 +241,7 @@ def save_all(artifacts: Path = config.ARTIFACTS, results: Path = config.RESULTS)
     model = ClusterColdStart().fit(train)
     artifacts.mkdir(parents=True, exist_ok=True)
     results.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, artifacts / ARTIFACT, compress=3)
+    save_model_artifact(model, artifacts / ARTIFACT, fit_df=train, fit_split="train")
     profile_clusters(model.features_, model.labels_, load_users()).to_csv(results / "cluster_profiles.csv", index=False)
 
     scaled = pd.DataFrame(model.scaler_.transform(model.features_[FEATURES]), index=model.features_.index, columns=FEATURES)
