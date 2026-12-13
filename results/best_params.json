@@ -1,0 +1,13 @@
+{
+  "user_knn": {
+    "similarity": "centered_cosine",
+    "shrinkage": 10.0,
+    "k": 40,
+    "val_rmse": 0.9719
+  },
+  "item_knn": {
+    "shrinkage": 0.0,
+    "k": 20,
+    "val_rmse": 0.9905
+  }
+}
