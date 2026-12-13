@@ -12,7 +12,7 @@ import streamlit as st  # noqa: E402
 
 from app._shared import safe_load_all  # noqa: E402
 from src import config, llm_client  # noqa: E402
-from src.app_helpers import validate_chat_input  # noqa: E402
+from src.app_helpers import format_assistant_mode, validate_chat_input  # noqa: E402
 from src.assistant import AssistantTools  # noqa: E402
 
 st.set_page_config(page_title="Smart Assistant | CineMatch", page_icon="🤖", layout="wide")
@@ -44,11 +44,13 @@ def _answer_question(question: str) -> tuple[str, dict]:
     """Call Role 1's unified ask_assistant() (Gemini + numeric/entity guards + keyword fallback)."""
     key, model_name = llm_client.api_settings()
     ans = llm_client.ask_assistant(question, tools)
-    mode = f"gemini ({model_name})" if key else "deterministic_keyword_router"
+    from_gemini = bool(getattr(ans, "from_gemini", False))
+    mode = format_assistant_mode(from_gemini, key, model_name)
     return ans.text, {
         "tool": ans.tool,
         "arguments": ans.arguments,
         "mode": mode,
+        "from_gemini": from_gemini,
         "complete": ans.evidence.get("complete", True) if isinstance(ans.evidence, dict) else True,
         "result": ans.evidence,
     }

@@ -273,3 +273,14 @@ def test_load_csv_artifact_handles_missing_and_valid(tmp_path):
     sample.to_csv(csv_path, index=False)
     df2, err2 = load_csv_artifact(csv_path)
     assert err2 is None and len(df2) == 1
+
+
+def test_format_assistant_mode_respects_from_gemini_fallback():
+    from src.app_helpers import format_assistant_mode
+
+    assert format_assistant_mode(True, "AIza-fake", "gemini-2.5-flash") == "gemini (gemini-2.5-flash)"
+    assert (
+        format_assistant_mode(False, "AIza-fake", "gemini-2.5-flash")
+        == "deterministic_keyword_router (gemini fallback)"
+    )
+    assert format_assistant_mode(False, None, "gemini-2.5-flash") == "deterministic_keyword_router"

@@ -31,6 +31,9 @@ from .recommenders import BaseRecommender, BiasBaseline, PopularityRecommender
 from .user_knn import UserKNN
 
 
+TRAIN_ONLY_MODELS = frozenset({"cluster_cold_start"})
+
+
 def _load_best_params(results_dir: Path) -> dict[str, Any]:
     path = Path(results_dir) / "best_params.json"
     if not path.exists():
@@ -52,7 +55,20 @@ def build_models(
     uknn_p = params.get("user_knn", {})
     iknn_p = params.get("item_knn", {})
     mf_p = params.get("matrix_factorization", {})
+    cb_p = params.get("content_based", {})
+    hyb_p = params.get("hybrid", {})
 
+    uknn_kwargs = {
+        "k": min(10, int(uknn_p.get("k", 40))) if fast else int(uknn_p.get("k", 40)),
+        "shrinkage": float(uknn_p.get("shrinkage", 10.0)),
+        "similarity": str(uknn_p.get("similarity", "centered_cosine")),
+        "min_overlap": 2 if fast else int(uknn_p.get("min_overlap", 5)),
+    }
+    iknn_kwargs = {
+        "k": min(10, int(iknn_p.get("k", 40))) if fast else int(iknn_p.get("k", 40)),
+        "shrinkage": float(iknn_p.get("shrinkage", 0.0)),
+        "use_residuals": bool(iknn_p.get("use_residuals", True)),
+    }
     mf_kwargs = {
         "n_factors": 8 if fast else int(mf_p.get("n_factors", 64)),
         "lr": float(mf_p.get("lr", 0.015)),
@@ -62,12 +78,23 @@ def build_models(
         "seed": config.SEED,
     }
     cb_kwargs = {
-        "representation": "genre_decade",
-        "bayes_m": 25.0,
-        "prior_weight": 0.5,
+        "representation": str(cb_p.get("representation", "genre_decade")),
+        "bayes_m": float(cb_p.get("bayes_m", 500.0)),
+        "prior_weight": float(cb_p.get("prior_weight", 0.5)),
         "items": items_df,
         "seed": config.SEED,
     }
+
+    backbone = str(hyb_p.get("cf_backbone", "item_knn")).lower()
+    if backbone == "matrix_factorization":
+        hyb_cf: BaseRecommender = MatrixFactorization(**mf_kwargs)
+    elif backbone == "user_knn":
+        hyb_cf = UserKNN(**uknn_kwargs)
+    else:
+        hyb_cf = ItemKNN(**iknn_kwargs)
+
+    raw_switch = hyb_p.get("switching_threshold", 10)
+    switching_threshold = None if raw_switch is None else int(raw_switch)
 
     return {
         "popularity": PopularityRecommender(m=500.0),
@@ -77,25 +104,16 @@ def build_models(
             lam_user=float(bias_p.get("lam_user", 15.0)),
             n_iter=int(bias_p.get("n_iter", 10)),
         ),
-        "user_knn": UserKNN(
-            k=min(10, int(uknn_p.get("k", 40))) if fast else int(uknn_p.get("k", 40)),
-            shrinkage=float(uknn_p.get("shrinkage", 10.0)),
-            similarity=str(uknn_p.get("similarity", "centered_cosine")),
-            min_overlap=2 if fast else int(uknn_p.get("min_overlap", 5)),
-        ),
-        "item_knn": ItemKNN(
-            k=min(10, int(iknn_p.get("k", 40))) if fast else int(iknn_p.get("k", 40)),
-            shrinkage=float(iknn_p.get("shrinkage", 0.0)),
-            use_residuals=bool(iknn_p.get("use_residuals", True)),
-        ),
+        "user_knn": UserKNN(**uknn_kwargs),
+        "item_knn": ItemKNN(**iknn_kwargs),
         "matrix_factorization": MatrixFactorization(**mf_kwargs),
         "content_based": ContentBased(**cb_kwargs),
         "hybrid": HybridRecommender(
-            cf_model=MatrixFactorization(**mf_kwargs),
+            cf_model=hyb_cf,
             content_model=ContentBased(**cb_kwargs),
-            alpha=0.5,
-            norm_method="minmax",
-            switching_threshold=10,
+            alpha=float(hyb_p.get("alpha", 0.2)),
+            norm_method=str(hyb_p.get("norm_method", "minmax")),
+            switching_threshold=switching_threshold,
         ),
         "cluster_cold_start": ClusterColdStart(
             k=2 if fast else CHOSEN_K,
@@ -114,6 +132,7 @@ def train_all_models(
     artifacts_dir: Path = config.ARTIFACTS,
     results_dir: Path = config.RESULTS,
     fast: bool = False,
+    keep_cluster_on_train: bool = True,
 ) -> dict[str, BaseRecommender]:
     """Fit all models on `split` ('train' or 'train_val'), save verified artifacts, and export golden refs."""
     if split not in ("train", "train_val"):
@@ -130,15 +149,19 @@ def train_all_models(
 
     best_params = _load_best_params(results_path)
     models = build_models(best_params=best_params, items_df=items, fast=fast)
+    model_fit_splits: dict[str, tuple[str, pd.DataFrame]] = {}
 
     for key, model in models.items():
-        model.fit(fit_df)
+        m_split = "train" if (keep_cluster_on_train and key in TRAIN_ONLY_MODELS) else split
+        m_df = splits[m_split]
+        model.fit(m_df)
         out_file = artifacts_path / f"{key}.joblib"
-        save_model_artifact(model, out_file, fit_df=fit_df, fit_split=split)
+        save_model_artifact(model, out_file, fit_df=m_df, fit_split=m_split)
+        model_fit_splits[key] = (m_split, m_df)
         size_mb = out_file.stat().st_size / 1e6
         if size_mb >= 20.0:
             raise RuntimeError(f"{out_file.name} is {size_mb:.2f} MB (exceeds 20 MB GitHub artifact limit).")
-        print(f"Saved {key:22s} -> {out_file.name} ({size_mb:.2f} MB, fit_split={split})")
+        print(f"Saved {key:22s} -> {out_file.name} ({size_mb:.2f} MB, fit_split={m_split})")
 
     # Export golden reference predictions for notebook/app parity checks
     available_users = sorted(int(u) for u in fit_df["user_id"].unique())
@@ -157,6 +180,7 @@ def train_all_models(
         out_path=ref_path,
         fit_split=split,
         k=5,
+        model_fit_splits=model_fit_splits,
     )
 
     # Immediately verify registry loading & golden reference parity
@@ -179,11 +203,22 @@ def main() -> None:
         default="train",
         help="Fit split ('train' matches Phase 3 artifacts; 'train_val' is final refit).",
     )
+    parser.add_argument(
+        "--refit-clusters",
+        action="store_true",
+        help="Also refit cluster_cold_start on `--split` instead of keeping it aligned with train cluster_profiles.csv.",
+    )
     args = parser.parse_args()
 
     train_df, val_df, _ = load_splits()
     items_df = load_items()
-    train_all_models(train_df, val_df, items_df, split=args.split)
+    train_all_models(
+        train_df,
+        val_df,
+        items_df,
+        split=args.split,
+        keep_cluster_on_train=not args.refit_clusters,
+    )
 
 
 if __name__ == "__main__":
