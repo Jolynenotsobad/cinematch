@@ -143,10 +143,12 @@ class UserKNN(_RatingBaseline):
         return np.where(has, pred, self.bias_._score_all(user_id))
 
     # ------------------------------------------------- brand-new user (app)
-    def _score_profile(self, ratings: dict) -> np.ndarray:
+    def _profile_similarity(self, ratings: dict):
+        """Similarity between a new profile and every train user, or None if the
+        profile cannot be compared (no known movie / all ratings identical)."""
         known = {m: r for m, r in ratings.items() if m in self._movie_pos}
         if not known:
-            return self.bias_._score_profile(ratings)
+            return None
         idx = np.array([self._movie_pos[m] for m in known])
         vals = np.array(list(known.values()), dtype=np.float32)
         mean_u = float(vals.mean())
@@ -160,9 +162,54 @@ class UserKNN(_RatingBaseline):
             vec = (r - mean_u) * mask if self.similarity == "centered_cosine" else r
             norm = float(np.linalg.norm(vec))
             if norm == 0:  # e.g. every rating identical -> centered vector is all zeros
-                return self.bias_._score_profile(ratings)
+                return None
             sim = (self._sim_base @ vec) / np.where(self._norms > 0, self._norms, np.inf) / norm
             sim = sim * _shrink_factor(self.M @ mask, self.shrinkage)
+        return sim.astype(np.float32), mean_u
 
-        pred, has = self._knn_scores(sim.astype(np.float32), mean_u)
+    def _score_profile(self, ratings: dict) -> np.ndarray:
+        out = self._profile_similarity(ratings)
+        if out is None:
+            return self.bias_._score_profile(ratings)
+        sim, mean_u = out
+        pred, has = self._knn_scores(sim, mean_u)
         return np.where(has, pred, self.bias_._score_profile(ratings))
+
+    # ---------------------------------------------------------- explanation
+    def explain(self, movie_id: int, user_id: int | None = None, ratings: dict | None = None,
+                n: int = 3, like_threshold: float = 4.0) -> dict:
+        """Why was this movie predicted? Reports how many of the k most similar users
+        who rated it liked it (rating >= like_threshold). Pass user_id for a train user
+        or ratings={movie_id: rating} for a new profile."""
+        i = self._movie_pos.get(movie_id)
+        if ratings is not None:
+            predicted = float(self._score_profile(ratings)[i]) if i is not None else self.mu
+            out = self._profile_similarity(ratings)
+            sim = out[0] if out is not None else None
+        else:
+            predicted = self.predict(user_id, movie_id)
+            u = self._user_pos.get(user_id)
+            sim = self.sim[u] if u is not None else None
+
+        result = {"model": self.name, "movie_id": movie_id, "predicted": predicted, "fallback": True,
+                  "n_neighbors": 0, "n_liked": 0, "share_liked": None, "neighbor_mean_rating": None,
+                  "neighbors": pd.DataFrame(columns=["user_id", "similarity", "rating"])}
+        if sim is None or i is None:
+            return result
+        w = np.maximum(sim, 0.0) * self.M[:, i]
+        k = min(self.k, len(w))
+        top = np.argpartition(-w, k - 1)[:k]
+        top = top[w[top] > 0]
+        if len(top) == 0:
+            return result
+        r = self.R[top, i]
+        table = pd.DataFrame({"user_id": self.user_ids[top], "similarity": w[top], "rating": r})
+        result.update({
+            "fallback": False,
+            "n_neighbors": int(len(top)),
+            "n_liked": int((r >= like_threshold).sum()),
+            "share_liked": float((r >= like_threshold).mean()),
+            "neighbor_mean_rating": float(r.mean()),
+            "neighbors": table.sort_values("similarity", ascending=False).head(n).reset_index(drop=True),
+        })
+        return result

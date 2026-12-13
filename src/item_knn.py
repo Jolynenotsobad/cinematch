@@ -113,3 +113,41 @@ class ItemKNN(_RatingBaseline):
         vals = np.array(list(known.values()), dtype=np.float32)
         pred, has = self._knn_scores(idx, vals)
         return np.where(has, pred, self.bias_._score_profile(ratings))
+
+    # ---------------------------------------------------------- explanation
+    def explain(self, movie_id: int, user_id: int | None = None, ratings: dict | None = None,
+                n: int = 3) -> dict:
+        """Why was this movie predicted? Lists the movies the user rated that pushed the
+        prediction most ("because you rated X"), with their rating, similarity to the
+        target movie and share of the prediction weight. Pass user_id or ratings={movie_id: rating}."""
+        i = self._movie_pos.get(movie_id)
+        if ratings is not None:
+            known = {m: r for m, r in ratings.items() if m in self._movie_pos}
+            idx = np.array([self._movie_pos[m] for m in known], dtype=int)
+            vals = np.array(list(known.values()), dtype=np.float32)
+            predicted = float(self._score_profile(ratings)[i]) if i is not None else self.mu
+        else:
+            predicted = self.predict(user_id, movie_id)
+            if user_id in self._user_pos:
+                idx, vals = self._user_ratings(user_id)
+            else:
+                idx, vals = np.array([], dtype=int), np.array([], dtype=np.float32)
+
+        result = {"model": self.name, "movie_id": movie_id, "predicted": predicted, "fallback": True,
+                  "because_you_rated": pd.DataFrame(columns=["movie_id", "user_rating", "similarity", "weight_share"])}
+        if i is None or len(idx) == 0:
+            return result
+        w = np.maximum(self.sim[i, idx], 0.0)
+        k = min(self.k, len(w))
+        top = np.argpartition(-w, k - 1)[:k]
+        top = top[w[top] > 0]
+        if len(top) == 0:
+            return result
+        table = pd.DataFrame({
+            "movie_id": self.movie_ids[idx[top]],
+            "user_rating": vals[top],
+            "similarity": w[top],
+            "weight_share": w[top] / w[top].sum(),
+        }).sort_values("weight_share", ascending=False).head(n).reset_index(drop=True)
+        result.update({"fallback": False, "because_you_rated": table})
+        return result
