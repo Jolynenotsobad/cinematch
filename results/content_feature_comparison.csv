@@ -1,0 +1,10 @@
+feature_set,representation,n_svd,prior_weight,n_users,NDCG@10,Recall@10,Precision@10,HitRate@10,Diversity@10,UniqueMovies
+Set A: Genre multi-hot (19),genre,,0.0,868,0.0199,0.0214,0.0131,0.1141,0.1113,739
+Set B: Genre + decade,genre_decade,,0.0,868,0.0253,0.0277,0.0161,0.1325,0.2249,811
+Set C: TF-IDF genres,tfidf,,0.0,868,0.0228,0.0282,0.0142,0.1233,0.1202,741
+Set D1: TF-IDF + SVD (k=5),svd,5.0,0.0,868,0.0126,0.0165,0.0078,0.0703,0.1985,668
+Set D2: TF-IDF + SVD (k=10),svd,10.0,0.0,868,0.0204,0.0223,0.0113,0.0956,0.1608,755
+Set E: genre_decade + Bayes prior (0.1),genre_decade,,0.1,868,0.031,0.0302,0.0184,0.1498,0.2409,795
+Set E: genre_decade + Bayes prior (0.2),genre_decade,,0.2,868,0.0372,0.0349,0.0213,0.1728,0.2684,759
+Set E: genre_decade + Bayes prior (0.3),genre_decade,,0.3,868,0.0439,0.0423,0.0251,0.2005,0.3187,683
+Set E: genre_decade + Bayes prior (0.5),genre_decade,,0.5,868,0.054,0.0558,0.0328,0.2419,0.4645,385

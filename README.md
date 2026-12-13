@@ -225,14 +225,14 @@ _A summary of at least three concrete limitations and three prioritized, technic
 
 ## 👥 Team Members & Roles
 
-| Member Name | Role & Responsibilities | GitHub Username |
-| :--- | :--- | :--- |
-| _TBD_ | Data & EDA Lead (+ Smart Assistant) | _@username_ |
-| _TBD_ | Collaborative Filtering Lead | _@username_ |
-| _TBD_ | Content-Based, Features & What-If Lead | _@username_ |
-| _TBD_ | Audience Mining Lead | _@username_ |
-| _TBD_ | Evaluation & Reflection Lead | _@username_ |
-| _TBD_ | Deployment & Integration Lead | _@username_ |
+| Role | Member Name | Student ID | Responsibilities | GitHub Username |
+| :--- | :--- | :---: | :--- | :--- |
+| **Role 1** | **Abdelrahman Mohamed** | `24100577` | Data & EDA Lead (+ Smart Assistant) | _@username_ |
+| **Role 2** | **Ziad Khaled** | `24100553` | Collaborative Filtering Lead | _@username_ |
+| **Role 3** | **Abdelrahman Bassem** | `24100574` | Content-Based, Features & What-If Lead | _@username_ |
+| **Role 4** | **Youssef Elserafy** | `24100476` | Audience Mining Lead | _@username_ |
+| **Role 5** | **Eslam Safwat** | `24100503` | Evaluation & Reflection Lead | _@username_ |
+| **Role 6** | **Youssef Gamal** | `24100675` | Deployment & Integration Lead | [@tarnished693-max](https://github.com/tarnished693-max) |
 
 ---
 
