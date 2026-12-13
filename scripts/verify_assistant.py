@@ -1,0 +1,119 @@
+"""Compare the assistant's answers with values computed directly from the raw files.
+
+Usage:  python scripts/verify_assistant.py      # writes docs/assistant_verification.md
+
+The expected values do not use src/assistant.py, so an error in a tool is not repeated here.
+With GEMINI_API_KEY set, the answers come from Gemini; without it, from the keyword fallback.
+"""
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from src.assistant import AssistantTools  # noqa: E402
+from src.data_utils import ensure_data  # noqa: E402
+from src.llm_client import api_settings, ask_assistant  # noqa: E402
+
+
+def raw_values() -> dict:
+    folder = ensure_data()
+    ratings = [tuple(map(int, line.split("\t"))) for line in (folder / "u.data").read_text().splitlines()]
+    movies = [line.split("|") for line in (folder / "u.item").read_text(encoding="latin-1").splitlines()]
+    genres = [line.split("|")[0] for line in (folder / "u.genre").read_text().splitlines() if line.strip()]
+    stars: dict[int, list[int]] = {}
+    for _, movie, rating, _ in ratings:
+        stars.setdefault(movie, []).append(rating)
+    title = {int(m[0]): m[1] for m in movies}
+    users = len({r[0] for r in ratings})
+    per_genre = {g: [int(m[0]) for m in movies if m[5 + i] == "1"] for i, g in enumerate(genres) if g != "unknown"}
+
+    def average(ids):
+        values = [r for i in ids for r in stars.get(i, [])]
+        return sum(values) / len(values)
+
+    common = max(per_genre, key=lambda g: len(per_genre[g]))
+    loved = max(per_genre, key=lambda g: average(per_genre[g]))
+    best = max((i for i in stars if len(stars[i]) >= 50 and i in per_genre["Comedy"]), key=lambda i: average([i]))
+    godfather = next(i for i, t in title.items() if t == "Godfather, The (1972)")
+    toy_story = next(i for i, t in title.items() if t == "Toy Story (1995)")
+    pair = sorted([("Godfather", average([godfather])), ("Toy Story", average([toy_story]))], key=lambda p: -p[1])
+    return {
+        "drama_comedy": ["Drama", str(len(per_genre["Drama"])), "Comedy", str(len(per_genre["Comedy"]))],
+        "two_movies": [pair[0][0], f"{pair[0][1]:.2f}", pair[1][0], f"{pair[1][1]:.2f}"],
+        "users": [f"{users:,}"],
+        "sparsity": [f"{100 * (1 - len(ratings) / (users * len(stars))):.1f}"],
+        "common": [common, f"{len(per_genre[common]):,}"],
+        "loved": [loved, f"{average(per_genre[loved]):.2f}"],
+        "comedy": [title[best], f"{average([best]):.2f}"],
+        "godfather": [f"{average([godfather]):.2f}", str(len(stars[godfather]))],
+    }
+
+
+def in_order(text: str, expected: list[str]) -> bool:
+    """Every expected value appears, in the given order, so swapped values do not pass."""
+    position, text = 0, text.lower().replace(",", "")
+    for value in expected:
+        value = value.lower().replace(",", "")
+        found = text.find(value, position)
+        if found < 0:
+            return False
+        position = found + len(value)
+    return True
+
+
+def main() -> None:
+    raw = raw_values()
+    refusal, pending = ["don't have that information"], ["not available yet"]
+    cases = [
+        ("How many users are in the dataset?", raw["users"]),
+        ("How sparse is the matrix?", raw["sparsity"]),
+        ("What is the most common genre?", raw["common"]),
+        ("Which genre has the highest average rating?", raw["loved"]),
+        ("What is the best comedy movie?", raw["comedy"]),
+        ("Tell me about The Godfather", raw["godfather"]),
+        ("Who directed Toy Story?", refusal),
+        ("How many users are from Egypt?", refusal),
+    ]
+    key, model = api_settings()
+    if key:  # comparisons need several tool calls, which only Gemini can make
+        cases += [
+            ("Compare the number of movies in Drama and Comedy. Start with Drama.", raw["drama_comedy"]),
+            ("Which is rated higher, The Godfather or Toy Story? Name the higher one first, with both averages.", raw["two_movies"]),
+        ]
+    tools = AssistantTools.load()
+    if not tools.model_metrics()["available"]:
+        cases.append(("Which model has the best NDCG@10?", pending))
+    if not tools.cluster_profile()["available"]:
+        cases.append(("Which cluster rates highest?", pending))
+
+    lines, wrong = [], 0
+    for question, expected in cases:
+        answer = ask_assistant(question, tools)
+        correct = in_order(answer.text, expected)
+        wrong += not correct
+        text = answer.text.split(" You can ask")[0].replace("\n", " ").replace("|", "/")
+        lines.append(f"| {question} | {text} | {', '.join(expected)} | {'✓' if correct else '✗'} |")
+        if key:
+            time.sleep(5)  # stay inside the free request limit
+
+    report = f"""# Assistant verification
+
+Written by `python scripts/verify_assistant.py`. The expected values are computed from the raw MovieLens files without using the assistant's tools.
+
+**Answers from:** {f'Gemini ({model}), with the keyword fallback if a request fails' if key else 'the keyword fallback (no API key was set)'}
+
+| Question | Assistant's answer | Expected | Match |
+|---|---|---|---|
+""" + "\n".join(lines) + """
+
+The questions marked "don't have that information" are outside the dataset, so the correct behaviour is to refuse.
+"""
+    (ROOT / "docs" / "assistant_verification.md").write_text(report, encoding="utf-8", newline="\n")
+    print(f"{len(cases) - wrong} of {len(cases)} answers match. See docs/assistant_verification.md")
+    sys.exit(bool(wrong))
+
+
+if __name__ == "__main__":
+    main()
