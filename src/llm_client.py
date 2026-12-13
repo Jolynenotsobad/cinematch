@@ -4,7 +4,8 @@ ask_assistant() uses Gemini when an API key is available:
   1. Gemini must choose a tool, or the special tool cannot_answer. It cannot reply freely.
   2. Our code runs the tool. If the information does not exist, the user is told so directly.
   3. Gemini writes a sentence from the result, and every number in it is checked against the
-     result. If a number is not there, the sentence is replaced by a fixed template.
+     result. If a number is not there, or follows the name of another movie, genre, model or
+     segment, the sentence is replaced by a fixed template.
 
 answer_with_keywords() works without an API key. It maps a question to one tool and
 fills a template. If a word of the question is not understood, it refuses, because a
@@ -296,6 +297,7 @@ SYSTEM_PROMPT = """You answer questions about CineMatch, a student project on th
 Rules:
 - Use only the tool results. Never use your own knowledge about movies, people or models.
 - Copy numbers exactly as they appear in the result. Do not round, add up, or calculate.
+- When you mention several movies, genres, models or segments, write each name before its own numbers.
 - Choose cannot_answer if the tools do not cover the whole question. Examples: directors, actors,
   plots, countries of users, results per gender, personal recommendations, or any other topic.
   Never answer a broader question instead of the one that was asked.
@@ -394,7 +396,8 @@ def _ask_gemini(question: str, tools: AssistantTools, client, model: str) -> Ans
         template = Answer(text, call.name, arguments, evidence)
     else:
         template = Answer(text, ", ".join(call.name for call, _, _ in done), {"calls": [arguments for _, arguments, _ in done]},
-                          {"available": any(r["available"] for _, _, r in done), "results": [r for _, _, r in done]})
+                          {"available": any(r["available"] for _, _, r in done),
+                           "complete": all(r["available"] for _, _, r in done), "results": [r for _, _, r in done]})
     if not all(result["available"] for _, _, result in done):
         return template  # missing information is reported by us, not phrased by the model
 
@@ -402,15 +405,86 @@ def _ask_gemini(question: str, tools: AssistantTools, client, model: str) -> Ans
                      types.Content(role="user", parts=[types.Part(function_response=types.FunctionResponse(
                          id=call.id, name=call.name, response=result)) for call, _, result in done])]
     second = client.models.generate_content(model=model, contents=conversation, config=settings("NONE"))
-    template.text, _ = verify_grounded_answer(second.text or "", template.evidence, template.text)
+    reply, passed = verify_grounded_answer(second.text or "", template.evidence, template.text)
+    if passed and numbers_match_names(reply, template.evidence):
+        template.text = reply
     return template
 
 
+def numbers_match_names(reply: str, evidence: dict) -> bool:
+    """Catch swapped numbers: each number must belong to the last name written before it.
+
+    Only needed when the result has several rows (movies, genres, models, clusters). It cannot
+    catch a wrong comparison in words, such as "A is better than B" when B is better.
+    """
+    rows = _named_rows(evidence)
+    if len(rows) < 2:
+        return True
+    text = re.sub(r"(?<=\d),(?=\d{3})", "", reply)
+    text = re.sub(r"(?m)^\s*\d+[.)]\s", "", text)  # list numbering
+    text = text.replace("out of 5", "")
+    marks = []
+    for number, (names, _) in enumerate(rows):
+        for name in names:
+            marks += [(m.start(), m.end(), number) for m in re.finditer(rf"(?<!\w){re.escape(name)}(?!\w)", text, re.I)]
+    # "Star Trek: Generations" also contains "Star Trek": keep the longest name at each place.
+    marks = [m for m in marks if not any(o[0] <= m[0] and m[1] <= o[1] and o[1] - o[0] > m[1] - m[0] for o in marks)]
+    for found in re.finditer(r"\d+(?:\.\d+)?", text):
+        if any(start <= found.start() < end for start, end, _ in marks):
+            continue  # part of a name, such as NDCG@10 or a year in a title
+        before = [m for m in marks if m[1] <= found.start()]
+        if not before:
+            return False
+        last = max(m[1] for m in before)
+        owners = {number for _, end, number in before if end == last}
+        if not any(float(found.group()) in rows[number][1] for number in owners):
+            return False
+    return True
+
+
+def _named_rows(evidence: dict) -> list[tuple[set, set]]:
+    """(names, numbers) of every movie, genre, model or cluster in a tool result."""
+    rows = []
+    for result in evidence.get("results", [evidence]):
+        shared = _numbers([result.get("filters"), result.get("metric")])
+        single = [result["movie"]] if result.get("movie") else []
+        for row in single + [r for key in ("movies", "genres", "models", "clusters") for r in result.get(key, [])]:
+            title = row.get("title") or row.get("genre") or row.get("model") or row.get("name")
+            names = {title} if title else set()
+            if row.get("title"):
+                short = re.sub(r"\s*\(\d{4}\)\s*$", "", title)
+                names |= {short, re.sub(r"^(.*), (The|A|An)$", r"\2 \1", short), re.sub(r", (The|A|An)$", "", short)}
+            if "cluster" in row:
+                names |= {f"cluster {row['cluster']}", f"segment {row['cluster']}"}
+            rows.append((names, _numbers(row) | shared))
+    return rows
+
+
+def _numbers(value) -> set[float]:
+    """Every number inside a value, including numbers in text such as 'Drama x1.2' or 'NDCG@10'."""
+    if isinstance(value, dict):
+        return _numbers([*value.keys(), *value.values()])
+    if isinstance(value, (list, tuple)):
+        return set().union(*map(_numbers, value)) if value else set()
+    if value is None or isinstance(value, bool):
+        return set()
+    if isinstance(value, float):
+        return {value, *(round(value, digits) for digits in (1, 2, 3, 4))}
+    return {float(n) for n in re.findall(r"\d+(?:\.\d+)?", str(value))}
+
+
 def clean_arguments(arguments: dict | None) -> dict:
-    """Drop empty values and turn 5.0 or "5" into 5 where a tool expects a whole number."""
+    """Drop empty values and turn 5.0 or "5" into 5 where a tool expects a whole number.
+
+    Raises ValueError for true/false or 5.5, which int() would silently turn into 1, 0 or 5.
+    """
     clean = {}
     for name, value in (arguments or {}).items():
         if value is None or value == "":
             continue
-        clean[name] = int(float(value)) if name in INTEGERS else value
+        if name in INTEGERS:
+            if isinstance(value, bool) or float(value) != int(float(value)):
+                raise ValueError(f"{name} must be a whole number")
+            value = int(float(value))
+        clean[name] = value
     return clean

@@ -37,9 +37,9 @@ cluster,name,size,mean_rating,top_genres
 
 1. Gemini must choose a tool or `cannot_answer`. It cannot reply freely.
 2. Our code runs the tool. If the information does not exist, the user is told so directly and Gemini is not asked to write anything.
-3. Gemini writes a short reply from the result. Every number in the reply must be in the result, otherwise a fixed template replaces it.
+3. Gemini writes a short reply from the result. Every number in the reply must be in the result, otherwise a fixed template replaces it. When the result has several rows, each number must also belong to the last movie, genre, model or segment named before it, so swapped numbers are caught.
 
-The number check cannot catch everything: a reply could use a correct number in a wrong sentence. The app therefore shows the tool result under every answer.
+The checks cannot catch everything. A comparison in words can still be wrong ("A is rated higher than B"), and two numbers of the same movie can be confused. Two questions in `scripts/verify_assistant.py` test comparisons with Gemini. The app therefore shows the tool result under every answer.
 
 **Setup:** put `GEMINI_API_KEY` in `.streamlit/secrets.toml` or in the app's Secrets. Never commit it. The default model is `gemini-3.5-flash-lite`; set `GEMINI_MODEL` to use another one. The question is sent to Google, together with the tool result.
 

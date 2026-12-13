@@ -5,7 +5,7 @@ import pytest
 from google.genai import types
 
 from src import llm_client
-from src.llm_client import api_settings, ask_assistant, clean_arguments
+from src.llm_client import api_settings, ask_assistant, clean_arguments, numbers_match_names
 from tests.test_assistant import results, tools  # noqa: F401  (fixtures)
 
 
@@ -112,3 +112,40 @@ def test_genre_without_ratings(tools):
 def test_repeated_title_is_disclosed(tools):
     assert "lists this title twice" in llm_client.answer_with_keywords("Tell me about Chasing Amy", tools).text
     assert "twice" not in llm_client.answer_with_keywords("Tell me about Heat", tools).text
+
+
+@pytest.mark.parametrize("value", [True, False, 5.5, "many"])
+def test_clean_arguments_rejects_values_that_are_not_whole_numbers(value):
+    with pytest.raises(ValueError):
+        clean_arguments({"n": value})
+
+
+def test_partly_missing_answer_is_marked_incomplete(tools):
+    gemini = FakeGemini([("movie_info", {"title": "Toy Story"}), ("movie_info", {"title": "Avatar (2009)"})], "never used")
+    answer = ask_assistant("Compare Toy Story and Avatar", tools, gemini)
+    assert answer.evidence["available"] is True and answer.evidence["complete"] is False
+    assert "4.33" in answer.text and "No movie called 'Avatar (2009)'" in answer.text
+    assert len(gemini.requests) == 1
+
+
+def test_swapped_numbers_are_replaced(tools):
+    calls = [("movie_info", {"title": "Heat"}), ("movie_info", {"title": "Toy Story"})]
+    swapped = ask_assistant("Compare them", tools, FakeGemini(calls, "Heat has 4.33 and Toy Story has 1.0."))
+    assert "Heat (1995) (Crime) is rated 1.00" in swapped.text
+    assert swapped.evidence["complete"] is True
+
+
+GENRES = {"available": True, "genres": [{"genre": "Drama", "movies": 725, "mean_rating": 3.69}, {"genre": "Comedy", "movies": 505, "mean_rating": 3.39}]}
+MODELS = {"available": True, "metric": "NDCG@10", "models": [{"model": "User-KNN", "NDCG@10": 0.1}, {"model": "Hybrid", "NDCG@10": 0.1523}]}
+
+
+@pytest.mark.parametrize("evidence, reply, expected", [
+    (GENRES, "Drama has 725 movies and Comedy has 505.", True),
+    (GENRES, "1. Drama: 725 movies\n2. Comedy: 505 movies", True),
+    (GENRES, "Drama has 505 movies and Comedy has 725.", False),
+    (GENRES, "There are 725 movies.", False),  # no name, so the owner is unknown
+    (MODELS, "Hybrid is best with an NDCG@10 of 0.152.", True),
+    (MODELS, "User-KNN is best with an NDCG@10 of 0.1523.", False),
+])
+def test_numbers_match_names(evidence, reply, expected):
+    assert numbers_match_names(reply, evidence) is expected

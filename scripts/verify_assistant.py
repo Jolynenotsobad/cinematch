@@ -37,7 +37,11 @@ def raw_values() -> dict:
     loved = max(per_genre, key=lambda g: average(per_genre[g]))
     best = max((i for i in stars if len(stars[i]) >= 50 and i in per_genre["Comedy"]), key=lambda i: average([i]))
     godfather = next(i for i, t in title.items() if t == "Godfather, The (1972)")
+    toy_story = next(i for i, t in title.items() if t == "Toy Story (1995)")
+    pair = sorted([("Godfather", average([godfather])), ("Toy Story", average([toy_story]))], key=lambda p: -p[1])
     return {
+        "drama_comedy": ["Drama", str(len(per_genre["Drama"])), "Comedy", str(len(per_genre["Comedy"]))],
+        "two_movies": [pair[0][0], f"{pair[0][1]:.2f}", pair[1][0], f"{pair[1][1]:.2f}"],
         "users": [f"{users:,}"],
         "sparsity": [f"{100 * (1 - len(ratings) / (users * len(stars))):.1f}"],
         "common": [common, f"{len(per_genre[common]):,}"],
@@ -45,6 +49,18 @@ def raw_values() -> dict:
         "comedy": [title[best], f"{average([best]):.2f}"],
         "godfather": [f"{average([godfather]):.2f}", str(len(stars[godfather]))],
     }
+
+
+def in_order(text: str, expected: list[str]) -> bool:
+    """Every expected value appears, in the given order, so swapped values do not pass."""
+    position, text = 0, text.lower().replace(",", "")
+    for value in expected:
+        value = value.lower().replace(",", "")
+        found = text.find(value, position)
+        if found < 0:
+            return False
+        position = found + len(value)
+    return True
 
 
 def main() -> None:
@@ -60,17 +76,22 @@ def main() -> None:
         ("Who directed Toy Story?", refusal),
         ("How many users are from Egypt?", refusal),
     ]
+    key, model = api_settings()
+    if key:  # comparisons need several tool calls, which only Gemini can make
+        cases += [
+            ("Compare the number of movies in Drama and Comedy. Start with Drama.", raw["drama_comedy"]),
+            ("Which is rated higher, The Godfather or Toy Story? Name the higher one first, with both averages.", raw["two_movies"]),
+        ]
     tools = AssistantTools.load()
     if not tools.model_metrics()["available"]:
         cases.append(("Which model has the best NDCG@10?", pending))
     if not tools.cluster_profile()["available"]:
         cases.append(("Which cluster rates highest?", pending))
 
-    key, model = api_settings()
     lines, wrong = [], 0
     for question, expected in cases:
         answer = ask_assistant(question, tools)
-        correct = all(value.lower() in answer.text.lower() for value in expected)
+        correct = in_order(answer.text, expected)
         wrong += not correct
         text = answer.text.split(" You can ask")[0].replace("\n", " ").replace("|", "/")
         lines.append(f"| {question} | {text} | {', '.join(expected)} | {'✓' if correct else '✗'} |")
