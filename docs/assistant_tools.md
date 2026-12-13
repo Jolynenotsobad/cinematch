@@ -15,17 +15,17 @@ The assistant never produces a number itself. It calls one of the tools in `src/
 
 `recommend` and `explain_recommendation` are added when the trained models are in `artifacts/`.
 
-## Files needed from other roles
+## Files from other roles
 
-The last two tools answer "not available yet" until these files exist. No code change is needed when they arrive.
+A tool answers "not available yet" while its file does not exist. No code change is needed when the file arrives.
 
-**Role 5, `results/model_comparison.csv`:** one row per model. The first column is `model`, followed by one numeric column per metric, named as in the README table.
+**Role 5, `results/model_comparison.csv` (not in `main` yet):** one row per model. The first column is `model`, followed by one numeric column per metric, named as in the README table.
 
 ```
 model,RMSE,MAE,NDCG@10,Precision@10,Coverage
 ```
 
-**Role 4, `results/cluster_profiles.csv`:** one row per cluster. Other columns are welcome and are shown as they are.
+**Role 4, `results/cluster_profiles.csv` (available):** one row per cluster. Other columns are welcome and are shown as they are.
 
 ```
 cluster,name,size,mean_rating,top_genres

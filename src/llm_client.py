@@ -73,6 +73,7 @@ class Answer:
     tool: str | None = None
     arguments: dict = field(default_factory=dict)
     evidence: dict = field(default_factory=dict)
+    from_gemini: bool = False  # False when the keyword fallback answered
 
 
 def refuse(reason: str = "I don't have that information.") -> Answer:
@@ -317,7 +318,7 @@ DECLARATIONS = (
     ("movie_info", "Year, genres, number of ratings and average rating of one movie.", {"title": _TEXT}, ["title"]),
     ("model_metrics", "Evaluation scores of the recommendation models, and the best model for a metric such as RMSE or NDCG@10.",
      {"model": _TEXT, "metric": _TEXT}, []),
-    ("cluster_profile", "Audience segments (clusters of users): name, size, average rating, typical genres.", {"cluster": _INT}, []),
+    ("cluster_profile", "Audience segments, also called clusters or groups of users: name, size, average rating they give, typical genres, age, gender and occupation. Leave cluster empty to compare all of them.", {"cluster": _INT}, []),
     ("cannot_answer", "Use this when the other tools do not contain the information asked for.", {}, []),
 )
 INTEGERS = {"year", "n", "min_ratings", "cluster"}
@@ -342,7 +343,8 @@ def _client(key: str):
     from google import genai
     from google.genai import types
 
-    return genai.Client(api_key=key, http_options=types.HttpOptions(timeout=TIMEOUT_MS))
+    return genai.Client(api_key=key, http_options=types.HttpOptions(
+        timeout=TIMEOUT_MS, retry_options=types.HttpRetryOptions(attempts=2)))  # one retry when Google is busy
 
 
 def ask_assistant(question: str, tools: AssistantTools, client=None) -> Answer:
@@ -351,7 +353,9 @@ def ask_assistant(question: str, tools: AssistantTools, client=None) -> Answer:
     if client is None and key is None:
         return answer_with_keywords(question, tools)
     try:
-        return _ask_gemini(question, tools, client or _client(key), model)
+        answer = _ask_gemini(question, tools, client or _client(key), model)
+        answer.from_gemini = True
+        return answer
     except Exception as error:  # quota, network, unknown model ...
         log.warning("Gemini is not available (%s), using the keyword fallback.", type(error).__name__)  # no message: it could hold the key
         return answer_with_keywords(question, tools)
@@ -448,7 +452,9 @@ def _named_rows(evidence: dict) -> list[tuple[set, set]]:
     for result in evidence.get("results", [evidence]):
         shared = _numbers([result.get("filters"), result.get("metric")])
         single = [result["movie"]] if result.get("movie") else []
-        for row in single + [r for key in ("movies", "genres", "models", "clusters") for r in result.get(key, [])]:
+        # dataset_stats also has "movies" and "genres", but there they are counts, not rows.
+        lists = [result[key] for key in ("movies", "genres", "models", "clusters") if isinstance(result.get(key), list)]
+        for row in single + [r for rows_ in lists for r in rows_]:
             title = row.get("title") or row.get("genre") or row.get("model") or row.get("name")
             names = {title} if title else set()
             if row.get("title"):

@@ -1,10 +1,11 @@
-"""Compare the assistant's answers with values computed directly from the raw files.
+"""Compare the assistant's answers with values computed directly from the data.
 
 Usage:  python scripts/verify_assistant.py      # writes docs/assistant_verification.md
 
 The expected values do not use src/assistant.py, so an error in a tool is not repeated here.
 With GEMINI_API_KEY set, the answers come from Gemini; without it, from the keyword fallback.
 """
+import csv
 import sys
 import time
 from pathlib import Path
@@ -13,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.assistant import AssistantTools  # noqa: E402
-from src.data_utils import ensure_data  # noqa: E402
+from src.data_utils import ensure_data, load_splits  # noqa: E402
 from src.llm_client import api_settings, ask_assistant  # noqa: E402
 
 
@@ -51,6 +52,22 @@ def raw_values() -> dict:
     }
 
 
+def segment_values() -> dict:
+    """Largest and highest rating segment, from the cluster of every user and the train ratings."""
+    with open(ROOT / "results" / "user_clusters.csv", encoding="utf-8") as file:
+        members: dict[str, list[int]] = {}
+        for row in csv.DictReader(file):
+            members.setdefault(row["cluster_name"], []).append(int(row["user_id"]))
+    user_mean = load_splits()[0].groupby("user_id")["rating"].mean()
+    largest = max(members, key=lambda name: len(members[name]))
+    mean = {name: float(user_mean.loc[ids].mean()) for name, ids in members.items()}
+    highest = max(mean, key=mean.get)
+    return {
+        "largest": [largest, str(len(members[largest]))],
+        "highest": [highest, f"{mean[highest]:.2f}".rstrip("0")],  # 3.70 is written as 3.7
+    }
+
+
 def in_order(text: str, expected: list[str]) -> bool:
     """Every expected value appears, in the given order, so swapped values do not pass."""
     position, text = 0, text.lower().replace(",", "")
@@ -85,7 +102,10 @@ def main() -> None:
     tools = AssistantTools.load()
     if not tools.model_metrics()["available"]:
         cases.append(("Which model has the best NDCG@10?", pending))
-    if not tools.cluster_profile()["available"]:
+    if tools.cluster_profile()["available"]:
+        segments = segment_values()
+        cases += [("Which cluster rates highest?", segments["highest"]), ("Which segment is the largest?", segments["largest"])]
+    else:
         cases.append(("Which cluster rates highest?", pending))
 
     lines, wrong = [], 0
@@ -94,18 +114,18 @@ def main() -> None:
         correct = in_order(answer.text, expected)
         wrong += not correct
         text = answer.text.split(" You can ask")[0].replace("\n", " ").replace("|", "/")
-        lines.append(f"| {question} | {text} | {', '.join(expected)} | {'✓' if correct else '✗'} |")
+        lines.append(f"| {question} | {text} | {', '.join(expected)} | {'✓' if correct else '✗'} |" + (f" {'Gemini' if answer.from_gemini else 'Keywords'} |" if key else ""))
         if key:
             time.sleep(5)  # stay inside the free request limit
 
     report = f"""# Assistant verification
 
-Written by `python scripts/verify_assistant.py`. The expected values are computed from the raw MovieLens files without using the assistant's tools.
+Written by `python scripts/verify_assistant.py`. The expected values are computed from the raw MovieLens files, the train split and the cluster of every user, without using the assistant's tools.
 
 **Answers from:** {f'Gemini ({model}), with the keyword fallback if a request fails' if key else 'the keyword fallback (no API key was set)'}
 
-| Question | Assistant's answer | Expected | Match |
-|---|---|---|---|
+| Question | Assistant's answer | Expected | Match |{' Answered by |' if key else ''}
+|---|---|---|---|{'---|' if key else ''}
 """ + "\n".join(lines) + """
 
 The questions marked "don't have that information" are outside the dataset, so the correct behaviour is to refuse.
