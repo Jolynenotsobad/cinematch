@@ -1,6 +1,6 @@
 """Cached data and model loaders shared across all Streamlit pages.
 
-Owner: Role 6 (Youssef Gamal)
+Owner: Role 6
 """
 from __future__ import annotations
 
