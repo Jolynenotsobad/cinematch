@@ -1,0 +1,9 @@
+model,val_rmse,k,shrinkage
+global_mean,1.1514,,
+user_mean,1.0772,,
+item_mean,1.0518,,
+bias_baseline,0.9805,,
+user_knn,0.9819,10.0,10.0
+user_knn,0.973,20.0,10.0
+user_knn,0.9719,40.0,10.0
+user_knn,0.9739,80.0,10.0
