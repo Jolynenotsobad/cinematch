@@ -227,11 +227,11 @@ _A summary of at least three concrete limitations and three prioritized, technic
 
 | Role | Member Name | Student ID | Responsibilities | GitHub Username |
 | :--- | :--- | :---: | :--- | :--- |
-| **Role 1** | **Abdelrahman Mohamed** | `24100577` | Data & EDA Lead (+ Smart Assistant) | _@username_ |
-| **Role 2** | **Ziad Khaled** | `24100553` | Collaborative Filtering Lead | _@username_ |
-| **Role 3** | **Abdelrahman Bassem** | `24100574` | Content-Based, Features & What-If Lead | _@username_ |
-| **Role 4** | **Youssef Elserafy** | `24100476` | Audience Mining Lead | _@username_ |
-| **Role 5** | **Eslam Safwat** | `24100503` | Evaluation & Reflection Lead | _@username_ |
+| **Role 1** | **Abdelrahman Mohamed** | `24100577` | Data & EDA Lead (+ Smart Assistant) | [@abdelrahman77mohammad-ops](https://github.com/abdelrahman77mohammad-ops) |
+| **Role 2** | **Ziad Khaled** | `24100553` | Collaborative Filtering Lead | [@xZiadBozu](https://github.com/xZiadBozu) |
+| **Role 3** | **Abdelrahman Bassem** | `24100574` | Content-Based, Features & What-If Lead | [@Jolynenotsobad](https://github.com/Jolynenotsobad) |
+| **Role 4** | **Youssef Elserafy** | `24100476` | Audience Mining Lead | [@elserafyyousef4-tech](https://github.com/elserafyyousef4-tech) |
+| **Role 5** | **Eslam Safwat** | `24100503` | Evaluation & Reflection Lead | [@es-lam-ai](https://github.com/es-lam-ai) |
 | **Role 6** | **Youssef Gamal** | `24100675` | Deployment & Integration Lead | [@tarnished693-max](https://github.com/tarnished693-max) |
 
 ---
