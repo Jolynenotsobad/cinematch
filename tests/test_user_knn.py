@@ -87,3 +87,36 @@ def test_unknown_user_uses_bias_baseline():
 def test_raw_cosine_option_runs():
     train, test = make_data()
     assert 0 < rmse(UserKNN(similarity="cosine").fit(train), test) < 2
+
+
+def test_pearson_matches_numpy_on_common_movies():
+    train, _ = make_data()
+    m = UserKNN(similarity="pearson", shrinkage=0.0, min_overlap=2).fit(train)
+    a, b = 1, 2
+    ra = train[train.user_id == a].set_index("movie_id").rating
+    rb = train[train.user_id == b].set_index("movie_id").rating
+    common = ra.index.intersection(rb.index)
+    expected = np.corrcoef(ra[common], rb[common])[0, 1]
+    got = m.sim[m._user_pos[a], m._user_pos[b]]
+    assert abs(got - expected) < 1e-4
+
+
+def test_pearson_min_overlap_zeroes_small_overlaps():
+    train, _ = make_data()
+    m = UserKNN(similarity="pearson", shrinkage=0.0, min_overlap=10_000).fit(train)
+    assert np.all(m.sim == 0)
+
+
+def test_pearson_runs_and_beats_global_mean():
+    train, test = make_data()
+    assert rmse(UserKNN(similarity="pearson").fit(train), test) < rmse(GlobalMean().fit(train), test)
+    recs = UserKNN(similarity="pearson").fit(train).recommend_for_profile({1: 5, 2: 5, 3: 4, 30: 1}, k=5)
+    assert len(recs) == 5
+
+
+def test_zero_shrinkage_gives_no_nan():
+    train, _ = make_data()
+    for sim in ("centered_cosine", "cosine", "pearson"):
+        m = UserKNN(shrinkage=0.0, similarity=sim).fit(train)
+        assert not np.isnan(m.sim).any()
+        assert 1.0 <= m.predict(1, 1) <= 5.0
