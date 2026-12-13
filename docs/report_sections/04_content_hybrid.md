@@ -1,0 +1,88 @@
+# 4. Feature Engineering, Content-Based, Diversity & What-If (Role 3)
+
+## 4.1 Feature Engineering (`src/features.py`)
+
+All rating-derived statistics are computed strictly on the training split (`69,963` ratings, `943` users, `1,575` rated movies out of `1,682` total catalogue movies; `107` movies are unseen in `train`). Metadata attributes (19 genre flags, release year, decade) are computed from `u.item`, with the single missing release date median-imputed.
+
+- **Item feature table (`1,682 × 47`):** multi-hot genres (`19`), TF-IDF weighted genres (`IDF = log(N / (1 + df))`, `19`), `n_genres`, `release_year`, `decade`, plus train-only `n_ratings`, `log_n_ratings`, `mean_rating`, `std_rating`, `share_high`, and Bayesian `bayes_score`. Unseen movies receive `NaN` for rating-derived features and fall back to the global mean (`C`) for `bayes_score`.
+- **User feature table (`943 × 46`):** `n_ratings`, `log_n_ratings`, `mean_rating`, `std_rating`, `share_high`, `19` genre exposure shares (`genre_share_*`), `19` genre preference deviations (`genre_mean_dev_*`), Shannon `genre_entropy` (mean `3.305` bits), `time_span_days` (median `0.020` days), and `ratings_per_day`. Demographics are excluded from recommendation inputs.
+- **Redundancy check (`|r| > 0.9`):** only two user-feature pairs exceed `0.9`: `mean_rating ↔ share_high` (`r = 0.9449`) and `n_ratings ↔ log_n_ratings` (`r = 0.9113`). Zero features have near-zero variance.
+
+---
+
+## 4.2 Ranking Baselines: Bayesian Popularity Threshold `m`
+
+We compared `MostRatedRecommender` against `PopularityRecommender(m)` on validation (`868` users with ≥ 1 relevant validation item, `rating >= 4`):
+
+| Model | `m` | Validation NDCG@10 | Recall@10 | HitRate@10 | Diversity@10 | Unique Movies |
+|---|---:|---:|---:|---:|---:|---:|
+| `most_rated` | — | **0.0640** | **0.0803** | **0.2800** | 0.7511 | 66 |
+| `popularity_bayes` | 0 | 0.0000 | 0.0000 | 0.0000 | 0.8557 | 11 |
+| `popularity_bayes` | 25 | 0.0382 | 0.0485 | 0.2074 | 0.7418 | 57 |
+| `popularity_bayes` | 100 | 0.0483 | 0.0551 | 0.2385 | 0.7110 | 62 |
+| `popularity_bayes` | 500 | **0.0603** | **0.0651** | **0.2592** | 0.6429 | 65 |
+
+![Popularity baseline tuning](../figures/content_hybrid/01_popularity_m_tuning.png)
+
+At `m = 0`, unsmoothed item means recommend obscure movies with 1–2 five-star ratings (`NDCG@10 = 0.0000`). Increasing `m` shrinks noisy means toward the global average, raising `NDCG@10` monotonically to `0.0603` at `m = 500`.
+
+---
+
+## 4.3 Content-Based Recommender & Feature-Set Comparison
+
+For each user, `ContentBased` constructs an L2-normalised profile `profile(u) = sum((r - mean_u) * item_vec)` so liked movies add to the profile and disliked movies subtract from it. Scores are cosine similarities, with exact ties (common because many movies share identical genre vectors) broken deterministically by `(score desc, bayes_score desc, movie_id asc)`. Users with constant or empty ratings produce a zero profile and fall back cleanly to Bayesian popularity.
+
+Validation comparison across feature sets A–E (`868` users):
+
+| Feature Set | Validation NDCG@10 | Recall@10 | HitRate@10 | Diversity@10 | Unique Movies |
+|---|---:|---:|---:|---:|---:|
+| Set A: Genre multi-hot (19) | 0.0199 | 0.0214 | 0.1141 | 0.1113 | 739 |
+| Set B: Genre + decade | **0.0253** | 0.0277 | 0.1325 | 0.2249 | 811 |
+| Set C: TF-IDF genres | 0.0228 | **0.0282** | 0.1233 | 0.1202 | 741 |
+| Set D1: TF-IDF + SVD (`k = 5`) | 0.0126 | 0.0165 | 0.0703 | 0.1985 | 668 |
+| Set D2: TF-IDF + SVD (`k = 10`) | 0.0204 | 0.0223 | 0.0956 | 0.1608 | 755 |
+| Set E: `genre_decade` + Bayes prior (`0.5`) | **0.0540** | **0.0558** | **0.2419** | **0.4645** | 385 |
+
+![Content feature-set comparison](../figures/content_hybrid/02_feature_set_comparison.png)
+
+- **Pure content (A–D):** TF-IDF (`0.0228`) beats raw multi-hot (`0.0199`), and adding release decade (Set B, `0.0253`) wins overall while also doubling intra-list diversity (`0.2249` vs `0.1113`). Truncated SVD (`k=5, 10`) loses accuracy because 19 genres are already compact.
+- **Adding Bayesian popularity prior (Set E):** Blending `genre_decade` cosine similarity with normalised `bayes_score` (`prior_weight = 0.5`) lifts `NDCG@10` from `0.0253` to `0.0540` while recommending `385` distinct movies across users (nearly 6× the catalogue coverage of the popularity baselines).
+
+---
+
+## 4.4 Diversity & MMR Re-Ranking
+
+Intra-list diversity is measured as `1 - mean pairwise cosine genre similarity` over the Top-10 list. We applied Maximal Marginal Relevance (`mmr_rerank`) to the top-50 candidates from Set E:
+
+| `lambda` | Validation NDCG@10 | Recall@10 | HitRate@10 | Diversity@10 |
+|---:|---:|---:|---:|---:|
+| 1.0 (pure relevance) | 0.0540 | 0.0558 | 0.2419 | 0.4645 |
+| 0.8 | 0.0543 | 0.0569 | 0.2500 | 0.5145 |
+| **0.5 (recommended)** | **0.0546** | **0.0575** | **0.2581** | **0.6354** |
+| 0.3 | 0.0521 | 0.0527 | 0.2465 | 0.6858 |
+| 0.0 (max diversity) | 0.0506 | 0.0510 | 0.2431 | 0.7005 |
+
+![MMR accuracy vs diversity trade-off](../figures/content_hybrid/03_mmr_tradeoff.png)
+
+At `lambda = 0.5`, intra-list diversity increases by **+36.8%** (`0.4645 → 0.6354`) with **no accuracy loss** (`NDCG@10` edges up slightly from `0.0540` to `0.0546`, `HitRate@10` from `0.2419` to `0.2581`), because breaking genre-monoculture lists avoids wasting all 10 slots on near-duplicate genre vectors.
+
+---
+
+## 4.5 Hybrid Recommender Design (`HybridRecommender`)
+
+`src/content_hybrid.py` implements both required hybrid strategies:
+1. **Weighted blend:** `score = alpha * norm(CF) + (1 - alpha) * norm(content)` with per-user `minmax` or `zscore` normalisation.
+2. **Switching hybrid:** uses `ContentBased` for users/profiles with `< 10` training ratings and switches to CF (or weighted blend) once `>= 10` ratings exist.
+
+> *Pending dependency (Phase 4):* Final validation sweep of `alpha in {0.0, 0.1, ..., 1.0}` and comparison of weighted vs. switching hybrid against Role 2's final CF/MF model will be populated once Role 2's Phase 3/4 PRs merge to `main`.
+
+---
+
+## 4.6 What-If Simulator Results (Bonus Task 2)
+
+`src/whatif.py` and `app/pages/5_What_If.py` execute the real `recommend_for_profile()` twice (under `250 ms` per scenario) and report Top-K turnover (`Jaccard@10`), rank changes, score deltas, and genre-mix shifts. Three documented MovieLens 100K scenarios are detailed in `docs/whatif_scenarios.md`:
+- **Scenario A (Drama fan adds five 5★ Sci-Fi classics):** `Jaccard@10 = 0.11`, 8 new / 8 dropped (`60.1 ms`).
+- **Scenario B (Sci-Fi fan rerates three favourite *Star Trek* movies 5★ → 1★):** `Jaccard@10 = 0.43`, 4 new / 4 dropped (`239.7 ms`).
+- **Scenario C (Cold-start user grows from 3 → 20 ratings):** `Jaccard@10 = 0.00`, 10 new / 10 dropped (`192.2 ms`).
+
+*Caveat: The simulator shows how the model responds to changed inputs; it does not establish causation or what the real user would enjoy.*
