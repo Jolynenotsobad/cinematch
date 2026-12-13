@@ -3,7 +3,20 @@ import pandas as pd
 import pytest
 
 from src import config
-from src.clustering import FEATURES, build_user_features, compare_k, scale_features
+from src.clustering import (
+    ARTIFACT,
+    FEATURES,
+    ClusterColdStart,
+    assign_cluster,
+    build_user_features,
+    compare_k,
+    fit_ward,
+    load_cluster_model,
+    name_clusters,
+    profile_clusters,
+    scale_features,
+    stability,
+)
 from src.data_utils import chronological_split
 
 
@@ -78,3 +91,98 @@ def test_compare_k_reports_every_k(ratings, items):
     assert table["inertia"].is_monotonic_decreasing
     assert table["silhouette"].between(-1, 1).all()
     pd.testing.assert_frame_equal(table, compare_k(scaled, [2, 3, 4]))  # fixed seed
+
+
+@pytest.fixture
+def two_tastes(items) -> pd.DataFrame:
+    """Users 1 to 10 watch Comedy and like it, users 11 to 20 watch Drama and like it."""
+    rows = []
+    for user in range(1, 21):
+        first = 1 if user <= 10 else 2
+        for i, movie in enumerate(range(first, 31, 2)):
+            rows.append((user, movie, 4 + i % 2, 1000 + i))
+        rows.append((user, 2 if user <= 10 else 1, 1, 2000))  # one disliked movie of the other genre
+    return pd.DataFrame(rows, columns=["user_id", "movie_id", "rating", "timestamp"])
+
+
+@pytest.fixture
+def model(two_tastes, items) -> ClusterColdStart:
+    return ClusterColdStart(k=2, m=1, items=items).fit(two_tastes)
+
+
+def test_clear_groups_are_found_and_stable(two_tastes, items, model):
+    labels = model.labels_
+    assert labels.loc[1:10].nunique() == labels.loc[11:20].nunique() == 1
+    assert labels[1] != labels[11]
+    scaled, _ = scale_features(model.features_)
+    assert stability(scaled, 2, n_samples=5) == pytest.approx(1)
+    assert fit_ward(scaled, 2).loc[1:10].nunique() == 1
+
+
+def test_names_and_profiles_follow_the_genres(model):
+    names = name_clusters(model.features_, model.labels_)
+    assert "Comedy" in names[model.labels_[1]] and "Drama" in names[model.labels_[11]]
+    users = pd.DataFrame({"user_id": range(1, 21), "age": 30, "gender": ["F"] * 10 + ["M"] * 10, "occupation": "artist"})
+    table = profile_clusters(model.features_, model.labels_, users).set_index("cluster")
+    assert table["size"].tolist() == [10, 10]
+    assert table.loc[model.labels_[1], "percent_women"] == 100
+    assert {"name", "size", "mean_rating", "top_genres"} <= set(table.columns)
+
+
+def test_new_users_get_the_matching_cluster(model):
+    assert model.assign({1: 5, 3: 4, 7: 5}) == model.labels_[1]
+    assert model.assign({"genres": ["Drama"]}) == model.labels_[11]
+    assert "Drama" in assign_cluster({"genres": ["Drama"]}, model)
+
+
+def test_cluster_artifact_verifies_in_app_registry(two_tastes, items, tmp_path):
+    from src.app_helpers import load_model_registry, save_model_artifact
+
+    fitted = ClusterColdStart(k=2, m=1, items=items).fit(two_tastes)
+    save_model_artifact(fitted, tmp_path / ARTIFACT, fit_df=two_tastes, fit_split="train")
+    registry = load_model_registry(train_df=two_tastes, artifacts_dir=tmp_path, strict_metadata=True)
+    entry = registry["cluster_cold_start"]
+    assert entry["status"] == "loaded"
+    assert entry["model"] is not None
+    assert len(entry["model"].recommend_for_profile({1: 5, 3: 4}, k=3)) == 3
+
+
+@pytest.mark.parametrize("profile", [{}, {999: 5}, {"genres": []}, {"genres": ["Cooking"]}])
+def test_empty_or_unknown_profiles_are_rejected(model, profile):
+    with pytest.raises(ValueError):
+        model.assign(profile)
+
+
+def test_recommendations_follow_the_shared_interface(model):
+    recs = model.recommend(1, k=5)
+    assert list(recs.columns) == ["movie_id", "score"]
+    assert recs["score"].is_monotonic_decreasing
+    assert not set(recs["movie_id"]) & model.seen_[1]
+    profile = {1: 5, 3: 4}
+    recs = model.recommend_for_profile(profile, k=5)
+    assert len(recs) == 5 and not set(profile) & set(recs["movie_id"])
+    assert (recs["movie_id"] % 2 == 1).all()  # Comedy movies for a Comedy profile
+    with pytest.raises(ValueError):
+        model.recommend(999)
+
+
+def test_predictions_stay_in_range(model):
+    assert 1 <= model.predict(1, 1) <= 5
+    assert model.predict(1, 999_999) == model.global_mean_
+    assert model.predict(999, 1) == model.global_mean_
+
+
+def test_saved_model_matches_the_saved_profiles():
+    """The app loads these files, so they must belong to the same run."""
+    saved = load_cluster_model(config.ARTIFACTS / ARTIFACT)
+    app_helpers = pytest.importorskip("src.app_helpers")  # added to main by Role 6
+    entry = app_helpers.load_model_registry()["cluster_cold_start"]  # the app's own loader, with its strict checks
+    assert entry["status"] == "loaded" and entry["fit_split"] == "train"
+    profiles = pd.read_csv(config.RESULTS / "cluster_profiles.csv")
+    users = pd.read_csv(config.RESULTS / "user_clusters.csv")
+    assert profiles.set_index("cluster")["name"].to_dict() == saved.names_
+    assert users["cluster"].value_counts().to_dict() == profiles.set_index("cluster")["size"].to_dict()
+    assert {"user_id", "cluster", "cluster_name", "pc1", "pc2"} <= set(users.columns)
+    assert "Sci-Fi" in assign_cluster({"genres": ["Sci-Fi"]})
+    assert "Children" in assign_cluster({"genres": ["Children's"]})
+    assert "Drama" in assign_cluster({"genres": ["Drama"]})
