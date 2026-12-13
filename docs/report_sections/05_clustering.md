@@ -57,6 +57,18 @@ The names describe a tendency: every group still watches a lot of Drama. The Ani
 
 The segments do not improve accuracy. The cluster model is level with the weighted popularity list and significantly below the most rated list (difference -0.011, 95% interval -0.020 to -0.002). It shows almost twice as many different movies. The segments are useful for understanding the audience and for variety, not for higher accuracy. The final comparison on the test set is in the evaluation section.
 
+**How many ratings are needed?** We repeated the test with the shared evaluation tool for profiles of 1 to 20 ratings (NDCG@10 on validation, mean of three divisions of the 868 users, in `results/cold_start_results.csv`).
+
+| Known ratings | 1 | 3 | 5 | 10 | 20 |
+|---|---|---|---|---|---|
+| Most rated | 0.062 | 0.062 | 0.062 | 0.062 | 0.061 |
+| Popularity, weighted rating | 0.053 | 0.053 | 0.053 | 0.053 | 0.053 |
+| Cluster cold start | 0.056 | 0.050 | 0.051 | 0.049 | 0.057 |
+
+![NDCG@10 for each number of known ratings](../figures/clustering/07_cold_start_curve.png)
+
+More ratings do not improve the cluster model steadily, because a profile is only used to choose one of four groups, and everybody in a group gets the same list. Here the test users are kept out of the clustering, as a real new user would be. If they stay in it with shortened histories, as in the evaluation section, the model drops to 0.033 with one rating.
+
 ## 5.6 Are neighbours from the same segment enough?
 
 User-KNN compares a user with everybody. `ClusterUserKNN` compares only users of the same segment. To see whether the segments help the search, we also used random groups of the same sizes (average of five divisions). All models are fitted on train and measured on validation.
