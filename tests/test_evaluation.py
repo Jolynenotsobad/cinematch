@@ -441,20 +441,34 @@ def test_user_and_item_cold_start_helpers(ratings):
         )
     assert list(user_cs["n_ratings"]) == [0, 1, 3, 5, 10, 20]
     assert "NDCG@10" in user_cs.columns
+    # A pre-fitted MostRatedRecommender ignores profile ratings; with full train history
+    # excluded, its NDCG@10 must stay flat across all n (no artificial rise from later train misses).
+    assert np.allclose(user_cs["NDCG@10"].to_numpy(), user_cs["NDCG@10"].iloc[0], atol=1e-12)
 
-    # Passing a model_factory refits on truncated_train without emitting a leakage warning
+    # Passing a model_factory uses k-fold truncation (keeping ~80% of train intact per fold)
+    # without emitting a leakage warning.
+    seen_train_sizes: list[int] = []
+
+    def _recording_factory(truncated_train):
+        seen_train_sizes.append(len(truncated_train))
+        return MostRatedRecommender().fit(truncated_train)
+
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         user_cs_factory = evaluate_user_cold_start(
-            lambda truncated_train: MostRatedRecommender().fit(truncated_train),
+            _recording_factory,
             train,
             val,
             profile_sizes=(0, 5),
             ks=(10,),
+            n_folds=5,
         )
     assert not any(issubclass(w.category, UserWarning) for w in caught)
     assert list(user_cs_factory["n_ratings"]) == [0, 5]
     assert "NDCG@10" in user_cs_factory.columns
+    # Each fold keeps ~4/5 of users' full training ratings (well over 50% of train)
+    assert len(seen_train_sizes) == 10  # 2 profile sizes x 5 folds
+    assert min(seen_train_sizes) > 0.6 * len(train)
 
     # Force a cold item (< 5 training ratings) in a small split to test item cold-start
     item_counts = train.groupby("movie_id").size()

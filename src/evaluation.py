@@ -1174,10 +1174,22 @@ def evaluate_user_cold_start(
     profile_sizes: Sequence[int] = (0, 1, 3, 5, 10, 20),
     ks: Sequence[int] = (config.HEADLINE_K,),
     rel_threshold: float = float(config.RELEVANCE_THRESHOLD),
+    n_folds: int = 5,
     sample_users: int | None = None,
     seed: int = config.SEED,
 ) -> pd.DataFrame:
     """Evaluate ranking performance as a function of a user's first ``n`` training ratings.
+
+    To avoid two common cold-start evaluation artifacts:
+    1. **Full train-history exclusion:** Only the first ``n`` ratings are shown to
+       the model, but all of the user's remaining training ratings are excluded
+       when forming the Top-K list (since held-out ``eval_df`` never contains
+       training movies, recommending later training ratings would create artificial
+       misses that shrink as ``n`` grows).
+    2. **Fold-based truncation (factory path):** Evaluated users are partitioned
+       into ``n_folds`` folds (default 5). In each fold, only that fold's users are
+       truncated to ``n`` ratings while the other folds keep their full training
+       histories, keeping the background catalog/co-occurrence size realistic.
 
     Parameters
     ----------
@@ -1198,6 +1210,8 @@ def evaluate_user_cold_start(
     profile_sizes:
         Number of earliest training ratings exposed per evaluated user
         (default ``(0, 1, 3, 5, 10, 20)``).
+    n_folds:
+        Number of user folds for the ``model_factory`` path (default ``5``).
     sample_users:
         Optional cap on evaluated users for faster experimentation (sampled with ``seed``).
     """
@@ -1216,8 +1230,8 @@ def evaluate_user_cold_start(
     rel_users = sorted(
         int(u) for u in eval_df.loc[eval_df["rating"] >= rel_threshold, "user_id"].unique()
     )
+    rng = np.random.default_rng(seed)
     if sample_users is not None and len(rel_users) > sample_users:
-        rng = np.random.default_rng(seed)
         rel_users = sorted(int(u) for u in rng.choice(rel_users, size=sample_users, replace=False))
 
     eval_subset = eval_df[eval_df["user_id"].isin(rel_users)]
@@ -1226,49 +1240,89 @@ def evaluate_user_cold_start(
         int(uid): grp[["movie_id", "rating"]].to_numpy()
         for uid, grp in train_sorted.groupby("user_id", sort=False)
     }
+    full_train_history: dict[int, set[int]] = {
+        uid: (
+            {int(m) for m in user_train_groups[uid][:, 0]}
+            if uid in user_train_groups
+            else set()
+        )
+        for uid in rel_users
+    }
+
+    # Partition evaluated users into folds once (deterministic with seed)
+    if rel_users:
+        shuffled = rng.permutation(rel_users)
+        k_folds = max(1, min(int(n_folds), len(rel_users)))
+        user_folds = [[int(u) for u in fold] for fold in np.array_split(shuffled, k_folds) if len(fold) > 0]
+    else:
+        user_folds = []
+
+    def _recommend_excluding_full_train(
+        model: BaseRecommender,
+        uid: int,
+        profile: dict[int, float],
+        use_recommend: bool,
+    ) -> list[int]:
+        seen_full = full_train_history.get(uid, set())
+        fetch_k = max_k + len(seen_full)
+        try:
+            if use_recommend:
+                df_rec = model.recommend(uid, k=fetch_k, exclude_seen=True)
+            else:
+                df_rec = model.recommend_for_profile(profile, k=fetch_k)
+        except (NotImplementedError, ValueError):
+            if use_recommend:
+                try:
+                    df_rec = model.recommend_for_profile(profile, k=fetch_k)
+                except (NotImplementedError, ValueError):
+                    return []
+            else:
+                return []
+        ranked = _extract_ranked_items(df_rec)
+        return [m for m in ranked if m not in seen_full][:max_k]
 
     rows: list[dict[str, Any]] = []
     for n in profile_sizes:
         n_int = int(n)
         profiles: dict[int, dict[int, float]] = {}
-        exposed_history: dict[int, set[int]] = {}
         for uid in rel_users:
             arr = user_train_groups.get(uid)
             if arr is None or n_int == 0:
                 profiles[uid] = {}
-                exposed_history[uid] = set()
             else:
                 sub = arr[:n_int]
                 profiles[uid] = {int(m): float(r) for m, r in sub}
-                exposed_history[uid] = set(profiles[uid].keys())
 
+        recs: dict[int, list[int]] = {}
         if isinstance(model_or_factory, BaseRecommender):
-            recs: dict[int, list[int]] = {}
             for uid in rel_users:
-                try:
-                    df_rec = model_or_factory.recommend_for_profile(profiles[uid], k=max_k)
-                    recs[uid] = _extract_ranked_items(df_rec)
-                except (NotImplementedError, ValueError):
-                    recs[uid] = []
-        else:
-            # Build a truncated training set for the evaluated users while keeping other users intact
-            other_train = train_sorted[~train_sorted["user_id"].isin(rel_users)]
-            kept_parts = [other_train]
-            if n_int > 0:
-                eval_train = (
-                    train_sorted[train_sorted["user_id"].isin(rel_users)]
-                    .groupby("user_id", sort=False)
-                    .head(n_int)
+                recs[uid] = _recommend_excluding_full_train(
+                    model_or_factory, uid, profiles[uid], use_recommend=False
                 )
-                kept_parts.append(eval_train)
-            truncated_train = pd.concat(kept_parts, ignore_index=True)
-            fitted = model_or_factory(truncated_train)
-            recs = generate_recommendations(fitted, rel_users, k=max_k, exclude_seen=True)
+        else:
+            # Truncate only one fold of users at a time so the remaining folds keep full histories
+            for fold_users in user_folds:
+                fold_set = set(fold_users)
+                other_train = train_sorted[~train_sorted["user_id"].isin(fold_set)]
+                kept_parts = [other_train]
+                if n_int > 0:
+                    fold_train = (
+                        train_sorted[train_sorted["user_id"].isin(fold_set)]
+                        .groupby("user_id", sort=False)
+                        .head(n_int)
+                    )
+                    kept_parts.append(fold_train)
+                truncated_train = pd.concat(kept_parts, ignore_index=True)
+                fitted = model_or_factory(truncated_train)
+                for uid in fold_users:
+                    recs[uid] = _recommend_excluding_full_train(
+                        fitted, uid, profiles[uid], use_recommend=(n_int > 0)
+                    )
 
         ranking_res = evaluate_ranking(
             recs,
             ground_truth=eval_subset,
-            train_history=exposed_history,
+            train_history=full_train_history,
             ks=ks,
             rel_threshold=rel_threshold,
         )
