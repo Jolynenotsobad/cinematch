@@ -61,13 +61,15 @@ The segments do not improve accuracy. The cluster model is level with the weight
 
 | Known ratings | 1 | 3 | 5 | 10 | 20 |
 |---|---|---|---|---|---|
-| Most rated | 0.062 | 0.062 | 0.062 | 0.062 | 0.061 |
+| Most rated | 0.062 | 0.062 | 0.062 | 0.062 | 0.062 |
 | Popularity, weighted rating | 0.053 | 0.053 | 0.053 | 0.053 | 0.053 |
-| Cluster cold start | 0.056 | 0.050 | 0.051 | 0.049 | 0.057 |
+| Cluster cold start | 0.056 | 0.050 | 0.051 | 0.049 | 0.056 |
 
 ![NDCG@10 for each number of known ratings](../figures/clustering/07_cold_start_curve.png)
 
-More ratings do not improve the cluster model steadily, because a profile is only used to choose one of four groups, and everybody in a group gets the same list. Here the test users are kept out of the clustering, as a real new user would be. If they stay in it with shortened histories, as in the evaluation section, the model drops to 0.033 with one rating.
+More ratings lead to the right segment more often: 39% of the users get the same segment as with all their ratings after one rating, and 66% after 20. The score still falls between 3 and 10 ratings. With 5 or 10 ratings, 39% of the users are placed in Mystery & Horror, against 20% with all ratings, and the list of this segment matches the later ratings least. These genres are rare, so a single such movie weighs a lot in a short profile.
+
+Here the test users are kept out of the clustering, as a real new user would be. The evaluation section reports lower values for this model (0.038 to 0.043). Most of this difference comes from the users: it uses a sample of 200, and the same model on all 868 users scores 0.055 after one rating.
 
 ## 5.6 Are neighbours from the same segment enough?
 
