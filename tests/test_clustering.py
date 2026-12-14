@@ -13,11 +13,14 @@ from src.clustering import (
     fit_ward,
     load_cluster_model,
     name_clusters,
+    new_user_factory,
     profile_clusters,
     scale_features,
     stability,
 )
 from src.data_utils import chronological_split
+from src.evaluation import evaluate_user_cold_start
+from src.ranking_baselines import MostRatedRecommender
 
 
 @pytest.fixture
@@ -191,3 +194,28 @@ def test_saved_model_matches_the_saved_profiles():
     assert "Sci-Fi" in assign_cluster({"genres": ["Sci-Fi"]})
     assert "Children" in assign_cluster({"genres": ["Children's"]})
     assert "Drama" in assign_cluster({"genres": ["Drama"]})
+
+
+def test_new_user_factory_keeps_test_users_out_of_the_fit(two_tastes, items):
+    """User 1 is shortened, user 2 keeps every rating, and user 3 has no rating yet. All are new."""
+    train = pd.concat([two_tastes[two_tastes["user_id"] == 1].head(3), two_tastes[~two_tastes["user_id"].isin([1, 3])]])
+    train.attrs["new_users"] = [1, 2, 3]
+    model = new_user_factory(lambda: ClusterColdStart(k=2, m=1, items=items))(train)
+    assert not {1, 2, 3} & set(model.model.labels_.index) and len(model.model.labels_) == 17
+    pd.testing.assert_frame_equal(model.recommend(1, 5), model.model.recommend_for_profile({1: 4, 3: 5, 5: 4}, 5))
+    assert len(model.profiles[2]) == 16 and model.profiles[3] == {}
+    pd.testing.assert_frame_equal(model.recommend(4, 5), model.model.recommend(4, 5))  # a known user
+
+
+def test_the_harness_names_every_new_user(ratings, items):
+    train, val, _ = chronological_split(ratings)
+    seen = []
+    size = train.groupby("user_id").size().max()  # nobody is shortened with this profile size
+
+    def factory(data):
+        seen.append(data.attrs["new_users"])
+        return MostRatedRecommender().fit(data)
+
+    evaluate_user_cold_start(factory, train, val, profile_sizes=(int(size),), n_folds=2)
+    tested = val.loc[val["rating"] >= config.RELEVANCE_THRESHOLD, "user_id"]
+    assert sorted(u for users in seen for u in users) == sorted(tested.unique())

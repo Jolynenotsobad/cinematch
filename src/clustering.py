@@ -263,6 +263,45 @@ def assign_cluster(profile: dict, model: ClusterColdStart | None = None) -> str:
     return model.names_[model.assign(profile)]
 
 
+class _NewUsers(BaseRecommender):
+    """A fitted model that answers for new users through recommend_for_profile."""
+
+    def __init__(self, model: BaseRecommender, profiles: dict[int, dict]):
+        self.model = model
+        self.profiles = profiles
+
+    def fit(self, train: pd.DataFrame) -> "_NewUsers":
+        raise NotImplementedError("Wraps a model that is already fitted.")
+
+    def predict(self, user_id: int, movie_id: int) -> float:
+        raise NotImplementedError("Only used for ranking.")
+
+    def recommend(self, user_id: int, k: int = 10, exclude_seen: bool = True) -> pd.DataFrame:
+        if user_id in self.profiles:
+            return self.model.recommend_for_profile(self.profiles[user_id], k)
+        return self.model.recommend(user_id, k, exclude_seen)
+
+    def recommend_for_profile(self, ratings: dict, k: int = 10) -> pd.DataFrame:
+        return self.model.recommend_for_profile(ratings, k)
+
+
+def new_user_factory(build):
+    """Model factory for evaluate_user_cold_start() that keeps the test users out of the fit.
+
+    The harness shortens the history of the test users but leaves them in train, where hundreds of
+    very short histories would change the clusters. Here these users are removed before fitting, and
+    the model sees them only as a profile, as it would see a real new user.
+    """
+    def factory(train: pd.DataFrame) -> BaseRecommender:
+        new_users = train.attrs["new_users"]
+        is_new = train["user_id"].isin(new_users)
+        profiles = {int(user): {} for user in new_users}
+        profiles.update({int(u): dict(zip(g["movie_id"], g["rating"])) for u, g in train[is_new].groupby("user_id")})
+        return _NewUsers(build().fit(train[~is_new]), profiles)
+
+    return factory
+
+
 def save_all(artifacts: Path = config.ARTIFACTS, results: Path = config.RESULTS) -> ClusterColdStart:
     """Fit on train and write the model, the cluster profiles and the cluster of every user."""
     train, _, _ = load_splits()

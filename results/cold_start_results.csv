@@ -1,0 +1,21 @@
+model,n_ratings,NDCG@10,Precision@10,Recall@10,HitRate@10,MAP@10,split,users
+cluster,1,0.056,0.0347,0.0631,0.2435,0.0285,val,868
+cluster,3,0.0504,0.0315,0.0591,0.225,0.0251,val,868
+cluster,5,0.0508,0.0316,0.0589,0.2316,0.0251,val,868
+cluster,10,0.0488,0.0321,0.0559,0.232,0.0232,val,868
+cluster,20,0.0562,0.0341,0.0628,0.2465,0.0284,val,868
+"cluster, test users in the fit",1,0.0332,0.0189,0.0405,0.1482,0.0172,val,868
+"cluster, test users in the fit",3,0.0467,0.0275,0.0601,0.2093,0.0234,val,868
+"cluster, test users in the fit",5,0.0491,0.03,0.0586,0.2154,0.0249,val,868
+"cluster, test users in the fit",10,0.0483,0.0305,0.0571,0.2258,0.0234,val,868
+"cluster, test users in the fit",20,0.0582,0.0336,0.0651,0.2412,0.0304,val,868
+most rated,1,0.0621,0.0392,0.079,0.2761,0.0308,val,868
+most rated,3,0.0621,0.0392,0.079,0.2761,0.0308,val,868
+most rated,5,0.0621,0.0392,0.079,0.2761,0.0308,val,868
+most rated,10,0.0621,0.0392,0.079,0.2761,0.0308,val,868
+most rated,20,0.0621,0.0392,0.079,0.2761,0.0308,val,868
+popularity (weighted),1,0.0528,0.0342,0.0593,0.2435,0.0251,val,868
+popularity (weighted),3,0.0528,0.0342,0.0593,0.2435,0.0251,val,868
+popularity (weighted),5,0.0528,0.0342,0.0593,0.2435,0.0251,val,868
+popularity (weighted),10,0.0528,0.0342,0.0593,0.2435,0.0251,val,868
+popularity (weighted),20,0.0528,0.0342,0.0593,0.2435,0.0251,val,868

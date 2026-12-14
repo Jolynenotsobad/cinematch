@@ -57,6 +57,20 @@ The names describe a tendency: every group still watches a lot of Drama. The Ani
 
 The segments do not improve accuracy. The cluster model is level with the weighted popularity list and significantly below the most rated list (difference -0.011, 95% interval -0.020 to -0.002). It shows almost twice as many different movies. The segments are useful for understanding the audience and for variety, not for higher accuracy. The final comparison on the test set is in the evaluation section.
 
+**How many ratings are needed?** We repeated the test with the shared evaluation tool for profiles of 1 to 20 ratings (NDCG@10 on validation, mean of three divisions of the 868 users, in `results/cold_start_results.csv`).
+
+| Known ratings | 1 | 3 | 5 | 10 | 20 |
+|---|---|---|---|---|---|
+| Most rated | 0.062 | 0.062 | 0.062 | 0.062 | 0.062 |
+| Popularity, weighted rating | 0.053 | 0.053 | 0.053 | 0.053 | 0.053 |
+| Cluster cold start | 0.056 | 0.050 | 0.051 | 0.049 | 0.056 |
+
+![NDCG@10 for each number of known ratings](../figures/clustering/07_cold_start_curve.png)
+
+More ratings lead to the right segment more often: 39% of the users get the same segment as with all their ratings after one rating, and 66% after 20. The score still falls between 3 and 10 ratings. With 5 or 10 ratings, 39% of the users are placed in Mystery & Horror, against 20% with all ratings, and the list of this segment matches the later ratings least. These genres are rare, so a single such movie weighs a lot in a short profile.
+
+Here the test users are kept out of the clustering, as a real new user would be. The evaluation section reports lower values for this model (0.038 to 0.043). Most of this difference comes from the users: it uses a sample of 200, and the same model on all 868 users scores 0.055 after one rating.
+
 ## 5.6 Are neighbours from the same segment enough?
 
 User-KNN compares a user with everybody. `ClusterUserKNN` compares only users of the same segment. To see whether the segments help the search, we also used random groups of the same sizes (average of five divisions). All models are fitted on train and measured on validation.
