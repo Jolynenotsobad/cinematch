@@ -13,15 +13,15 @@ import pandas as pd  # noqa: E402
 import plotly.express as px  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from app._shared import safe_load_all  # noqa: E402
+from app._shared import CINEMA_PALETTE, CINEMA_SCALE, safe_load_all, style_fig  # noqa: E402
 from src import config  # noqa: E402
 
-st.set_page_config(page_title="Overview & EDA | CineMatch", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Overview & EDA | CineMatch", page_icon=":material/bar_chart:", layout="wide")
 
 ratings, items, users, train, val, test, _ = safe_load_all()
 
-st.title("📊 Overview & Exploratory Data Analysis")
-st.caption("Interactive exploration of MovieLens 100K ratings, genres, user activity, and popularity bias.")
+st.title("Overview & Exploratory Data Analysis")
+st.caption("MovieLens 100K rating distributions, genre volume, user activity, and long-tail popularity.")
 
 # Row 1: Rating distribution + User activity
 col1, col2 = st.columns(2)
@@ -36,35 +36,35 @@ with col1:
         y="Count",
         text_auto=True,
         color="Rating",
-        color_continuous_scale="Blues",
+        color_continuous_scale=CINEMA_SCALE,
         title="Distribution of Explicit Ratings (1–5)",
     )
-    fig_r.update_layout(coloraxis_showscale=False, height=360)
-    st.plotly_chart(fig_r, use_container_width=True)
+    fig_r.update_layout(coloraxis_showscale=False)
+    st.plotly_chart(style_fig(fig_r, height=360), use_container_width=True)
     pct_pos = (ratings["rating"] >= config.RELEVANCE_THRESHOLD).mean() * 100
     st.caption(
-        f"**Interpretation:** Ratings skew positive (mean {ratings['rating'].mean():.2f}; "
-        f"{pct_pos:.1f}% are ≥ {config.RELEVANCE_THRESHOLD}). This motivates mean-centering in "
-        "collaborative filtering and justifies rating ≥ 4 as the relevance threshold."
+        f"Ratings skew positive (mean {ratings['rating'].mean():.2f}; "
+        f"{pct_pos:.1f}% are ≥ {config.RELEVANCE_THRESHOLD}), motivating mean-centering in "
+        "collaborative filtering and rating ≥ 4 as the relevance cutoff."
     )
 
 with col2:
-    st.subheader("Ratings per User (Activity Inequality)")
+    st.subheader("Ratings per User")
     user_counts = ratings.groupby("user_id").size().reset_index(name="num_ratings")
     fig_u = px.histogram(
         user_counts,
         x="num_ratings",
         nbins=40,
         log_y=True,
+        color_discrete_sequence=[CINEMA_PALETTE[0]],
         title="User Activity Distribution (Log Scale)",
         labels={"num_ratings": "Ratings per User"},
     )
-    fig_u.update_layout(height=360)
-    st.plotly_chart(fig_u, use_container_width=True)
+    st.plotly_chart(style_fig(fig_u, height=360), use_container_width=True)
     st.caption(
-        f"**Interpretation:** Median user has {int(user_counts['num_ratings'].median())} ratings, "
-        f"while heavy raters exceed {int(user_counts['num_ratings'].max())}. Keeping heavy users "
-        "preserves real behavior while shrinkage prevents small-overlap noise."
+        f"Median user has {int(user_counts['num_ratings'].median())} ratings, "
+        f"while heavy raters reach {int(user_counts['num_ratings'].max())}. Heavy users are kept "
+        "while shrinkage prevents small-overlap noise."
     )
 
 st.divider()
@@ -94,15 +94,15 @@ with col3:
         x="Genre",
         y="Ratings",
         color="Avg Rating",
-        color_continuous_scale="Viridis",
+        color_continuous_scale=CINEMA_SCALE,
         hover_data=["Movies", "Avg Rating"],
         title="Total Ratings per Genre (Colored by Mean Rating)",
     )
-    fig_g.update_layout(height=400, xaxis_tickangle=-40)
-    st.plotly_chart(fig_g, use_container_width=True)
+    fig_g.update_layout(xaxis_tickangle=-40)
+    st.plotly_chart(style_fig(fig_g, height=400), use_container_width=True)
     st.caption(
-        "**Interpretation:** Drama and Comedy dominate volume, while smaller genres like Film-Noir "
-        "and War achieve higher mean ratings — motivating TF-IDF genre weighting in content-based models."
+        "Drama and Comedy dominate volume, while smaller genres like Film-Noir "
+        "and War achieve higher mean ratings."
     )
 
 with col4:
@@ -119,14 +119,14 @@ with col4:
         hover_name="title",
         log_x=True,
         opacity=0.65,
+        color_discrete_sequence=[CINEMA_PALETTE[1]],
         title="Popularity vs. Mean Rating (Log Scale)",
         labels={"count": "Number of Ratings (log)", "mean": "Mean Rating"},
     )
-    fig_p.update_layout(height=400)
-    st.plotly_chart(fig_p, use_container_width=True)
+    st.plotly_chart(style_fig(fig_p, height=400), use_container_width=True)
     st.caption(
-        "**Interpretation:** Many obscure movies have extreme averages (1.0 or 5.0) from just 1–3 ratings, "
-        "which is why Bayesian weighted rating and minimum-vote thresholds are essential."
+        "Low-count movies produce extreme averages (1.0 or 5.0) from just 1–3 ratings, "
+        "which is why Bayesian weighted rating and minimum-vote thresholds are required."
     )
 
 st.divider()

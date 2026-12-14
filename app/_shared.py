@@ -25,6 +25,88 @@ from src.data_utils import (  # noqa: E402
     load_users,
 )
 
+CINEMA_PALETTE = ["#E11D48", "#F59E0B", "#38BDF8", "#10B981", "#A78BFA", "#FB7185"]
+CINEMA_SCALE = ["#1E293B", "#881337", "#BE123C", "#E11D48", "#F59E0B"]
+
+
+def apply_app_style() -> None:
+    """Apply consistent Dark Cinema typography, spacing, and card styling across all pages."""
+    st.markdown(
+        """
+        <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+        html, body, [class*="css"] {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        code, pre {
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
+        }
+        .block-container {
+            padding-top: 2.1rem;
+            padding-bottom: 2.5rem;
+            max-width: 1240px;
+        }
+        h1 {
+            letter-spacing: -0.025em;
+            font-weight: 700 !important;
+        }
+        h2, h3 {
+            letter-spacing: -0.015em;
+            font-weight: 600 !important;
+        }
+        [data-testid="stMetric"] {
+            background: #151923;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 0.85rem 1rem;
+        }
+        [data-testid="stMetricLabel"] {
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #9CA3AF;
+        }
+        [data-testid="stMetricValue"] {
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        [data-testid="stSidebar"] {
+            border-right: 1px solid rgba(255, 255, 255, 0.07);
+        }
+        hr {
+            border-color: rgba(255, 255, 255, 0.08) !important;
+        }
+        footer {
+            visibility: hidden;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def style_fig(fig, *, height: int | None = None):
+    """Apply unified Dark Cinema styling to any Plotly figure."""
+    layout = {
+        "paper_bgcolor": "rgba(0,0,0,0)",
+        "plot_bgcolor": "rgba(21,25,35,0.55)",
+        "font": {"family": "Plus Jakarta Sans, sans-serif", "color": "#EAECEF", "size": 12},
+        "title_font": {"size": 14, "color": "#F9FAFB"},
+        "margin": {"l": 16, "r": 16, "t": 44, "b": 48},
+        "hoverlabel": {
+            "bgcolor": "#151923",
+            "bordercolor": "rgba(255,255,255,0.16)",
+            "font": {"color": "#F9FAFB", "size": 12},
+        },
+    }
+    if height is not None:
+        layout["height"] = height
+    fig.update_layout(**layout)
+    fig.update_xaxes(gridcolor="rgba(255,255,255,0.06)", zerolinecolor="rgba(255,255,255,0.12)")
+    fig.update_yaxes(gridcolor="rgba(255,255,255,0.06)", zerolinecolor="rgba(255,255,255,0.12)")
+    return fig
+
 
 @st.cache_data(show_spinner="Loading MovieLens 100K dataset ...")
 def get_dataset() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -54,7 +136,8 @@ def get_model_registry() -> dict:
 
 
 def safe_load_all():
-    """Load dataset, splits, and model registry with friendly error handling."""
+    """Apply shared theme CSS and load dataset, splits, and model registry safely."""
+    apply_app_style()
     try:
         ratings, items, users = get_dataset()
         train, val, test = get_splits()

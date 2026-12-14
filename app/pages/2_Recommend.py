@@ -12,7 +12,7 @@ import pandas as pd  # noqa: E402
 import plotly.express as px  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from app._shared import safe_load_all  # noqa: E402
+from app._shared import CINEMA_SCALE, safe_load_all, style_fig  # noqa: E402
 from src import config  # noqa: E402
 from src.app_helpers import (  # noqa: E402
     build_item_lookup,
@@ -27,16 +27,16 @@ from src.app_helpers import (  # noqa: E402
     validate_user_id,
 )
 
-st.set_page_config(page_title="Recommend | CineMatch", page_icon="🎯", layout="wide")
+st.set_page_config(page_title="Recommend | CineMatch", page_icon=":material/recommend:", layout="wide")
 
 ratings, items, users, train, val, test, registry = safe_load_all()
 available = get_available_models(registry)
 item_lookup = build_item_lookup(items)
 
-st.title("🎯 Movie Recommendations")
+st.title("Movie Recommendations")
 st.caption(
-    "Generate real-time recommendations for an existing MovieLens user, "
-    "a custom rated-movie profile, or a cold-start genre selection."
+    "Top-K recommendations for an existing MovieLens user, "
+    "a custom rated-movie profile, or cold-start genre preferences."
 )
 
 if not available:
@@ -82,6 +82,8 @@ def _render_results(recs_df, heading: str):
     display = recs_df.copy()
     display.insert(0, "Rank", range(1, len(display) + 1))
     display["Score"] = display["score"].round(3)
+    score_min = float(min(0.0, display["Score"].min()))
+    score_max = float(max(display["Score"].max(), score_min + 1e-6))
     st.dataframe(
         display[["Rank", "title", "release_year", "genres", "Score", "explanation"]].rename(
             columns={
@@ -93,6 +95,15 @@ def _render_results(recs_df, heading: str):
         ),
         use_container_width=True,
         hide_index=True,
+        column_config={
+            "Rank": st.column_config.NumberColumn(width="small", format="%d"),
+            "Year": st.column_config.NumberColumn(width="small", format="%d"),
+            "Score": st.column_config.ProgressColumn(
+                min_value=score_min,
+                max_value=score_max,
+                format="%.3f",
+            ),
+        },
     )
 
     fig = px.bar(
@@ -101,13 +112,13 @@ def _render_results(recs_df, heading: str):
         y="title",
         orientation="h",
         color="Score",
-        color_continuous_scale="Teal",
+        color_continuous_scale=CINEMA_SCALE,
         hover_data=["genres"],
         title="Recommendation Scores",
     )
-    fig.update_layout(height=max(320, 32 * len(display)), coloraxis_showscale=False, yaxis_title="")
-    st.plotly_chart(fig, use_container_width=True)
-    st.caption("Note: Scores are model estimates based on historical MovieLens 100K ratings.")
+    fig.update_layout(coloraxis_showscale=False, yaxis_title="")
+    st.plotly_chart(style_fig(fig, height=max(320, 32 * len(display))), use_container_width=True)
+    st.caption("Scores are model estimates based on historical MovieLens 100K ratings.")
 
 
 # Mode 1: Existing User ID — history panel, model fit split, and exclusion rule use `fit_history_df`

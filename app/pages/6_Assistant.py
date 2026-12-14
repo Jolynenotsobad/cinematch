@@ -15,7 +15,7 @@ from src import config, llm_client  # noqa: E402
 from src.app_helpers import format_assistant_mode, validate_chat_input  # noqa: E402
 from src.assistant import AssistantTools  # noqa: E402
 
-st.set_page_config(page_title="Smart Assistant | CineMatch", page_icon="🤖", layout="wide")
+st.set_page_config(page_title="Smart Assistant | CineMatch", page_icon=":material/chat:", layout="wide")
 
 ratings, items, users, train, val, test, registry = safe_load_all()
 
@@ -28,10 +28,10 @@ def get_assistant_tools() -> AssistantTools:
 
 tools = get_assistant_tools()
 
-st.title("🤖 Smart Data Mining Assistant")
+st.title("Smart Data Mining Assistant")
 st.caption(
-    "Ask natural-language questions grounded strictly in real CineMatch data, "
-    "segments, and evaluation outputs — verified so no invented, swapped, or rounded numbers can appear."
+    "Answers are grounded in real MovieLens 100K data, segment profiles, and evaluation CSVs "
+    "with numeric verification and automatic keyword fallback."
 )
 
 if "assistant_history" not in st.session_state:
