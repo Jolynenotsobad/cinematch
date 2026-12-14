@@ -56,6 +56,57 @@ def _require_movielens_and_app_test():
     return app_test
 
 
+def test_all_eight_pages_render_in_ci_with_synthetic_data(ratings, items, monkeypatch):
+    """Render all 8 Streamlit pages in CI without raw MovieLens files using synthetic fixtures."""
+    app_test = pytest.importorskip("streamlit.testing.v1").AppTest
+    import pandas as pd
+    import streamlit as st
+    from src.app_helpers import ARTIFACT_MODEL_SPECS
+    from src.clustering import ClusterColdStart
+    from src.data_utils import chronological_split
+    from src.recommenders import PopularityRecommender
+
+    uids = sorted(int(u) for u in ratings["user_id"].unique())
+    users = pd.DataFrame(
+        {
+            "user_id": uids,
+            "age": [25 + (i % 30) for i in range(len(uids))],
+            "gender": ["M" if i % 2 == 0 else "F" for i in range(len(uids))],
+            "occupation": ["student" if i % 3 else "engineer" for i in range(len(uids))],
+            "zip_code": ["00000"] * len(uids),
+        }
+    )
+
+    train, val, test = chronological_split(ratings)
+    pop = PopularityRecommender(m=5.0).fit(train)
+    cluster = ClusterColdStart(k=4, m=5.0, items=items).fit(train)
+
+    registry = {}
+    for spec in ARTIFACT_MODEL_SPECS:
+        model = cluster if spec.key == "cluster_cold_start" else (pop if spec.key in ("popularity", "hybrid") else None)
+        registry[spec.key] = {
+            "spec": spec,
+            "model": model,
+            "status": "loaded" if model is not None else "missing",
+            "fit_split": "train" if model is not None else None,
+            "message": "Synthetic CI smoke test",
+            "metadata": {"fit_split": "train"} if model is not None else {},
+        }
+
+    if str(config.ROOT) not in sys.path:
+        sys.path.insert(0, str(config.ROOT))
+    import app._shared as shared
+
+    monkeypatch.setattr(shared, "safe_load_all", lambda: (ratings, items, users, train, val, test, registry))
+    st.cache_resource.clear()
+    try:
+        for page in ALL_PAGE_FILES:
+            at = app_test.from_file(str(page), default_timeout=60).run()
+            assert not at.exception, f"{page.name} raised an exception under synthetic data: {at.exception}"
+    finally:
+        st.cache_resource.clear()
+
+
 def test_all_eight_pages_render_without_exception():
     """Render app/app.py and all 7 subpages cleanly via Streamlit AppTest."""
     app_test = _require_movielens_and_app_test()

@@ -14,7 +14,7 @@
 | **Artifact Footprint (`artifacts/`)** | `most_rated` `0.11 MB` to `hybrid` `7.40 MB` (`item_knn` `6.90 MB`, `user_knn` `4.23 MB`) | Every file strictly `< 20 MB` | `artifacts/*.joblib` |
 | **Golden Parity Check** | `verify_registry_against_reference()` asserts exact movie IDs & scores (`rtol=1e-5`) | `0` mismatches | `results/reference_predictions.csv` |
 | **Profile Inference Speed** | CF models `0.3–47.2 ms` (`recommend_for_profile`), What-If scenarios `60–411 ms` | `< 2,000 ms` target | `src/whatif.py`, `results/cf_final_test.csv` |
-| **Automated Quality Gate** | `233 passed` across full `pytest` suite + cold deep-link checks for both `streamlit run` and `python -m streamlit run` + GitHub Actions CI | Green before every merge to `main` | `.github/workflows/ci.yml`, `tests/` |
+| **Automated Quality Gate** | `234 passed` across full `pytest` suite (including CI synthetic 8-page `AppTest` + both-launch-mode deep-link checks) + GitHub Actions CI | Green before every merge to `main` | `.github/workflows/ci.yml`, `tests/` |
 
 ### Slide 10 Key Talking Points
 - **Single source of truth:** Streamlit never re-implements algorithms; it unpickles verified `src/` artifacts and checks SHA-256 `split_hash` against the live splits at startup.

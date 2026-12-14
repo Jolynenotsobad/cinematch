@@ -35,12 +35,18 @@
 ### Q4. Why did `load_model_registry()` refuse a pickle if only `class_path` or `split_hash` changed, and what happens if Gemini fails in production?
 - **Answer:** Checking only `isinstance(model, BaseRecommender)` lets stale artifacts or split-mismatched pickles silently serve wrong predictions; verifying `schema_version`, `class_path`, `split_hash`, `seed`, and `relevance_threshold` catches stale artifacts immediately. On the Smart Assistant (`6_Assistant.py`), if `GEMINI_API_KEY` is missing, rate-limited, or fails verification, `llm_client.ask_assistant()` falls back cleanly to `answer_with_keywords()` (and `AssistantTools` reuses the already-cached `hybrid` model so it never reloads all 9 artifacts). `format_assistant_mode()` checks `ans.from_gemini` rather than `bool(api_key)` so the UI honestly labels fallbacks as `deterministic_keyword_router (gemini fallback)`.
 
+### Q5. What would you change to scale to millions of ratings?
+- **Answer:** At MovieLens 25M scale (`~162K` users × `62K` movies), a dense `float32` item–item matrix alone would be `62,000^2 × 4 bytes ≈ 15.4 GB` (exceeding GitHub's file limit and Streamlit Cloud's `1 GB` RAM), and scanning dense user–user matrices would breach our `< 100 ms` latency budget. To scale cleanly:
+  1. **Sparse / ANN Retrieval + 2-Stage Ranking:** Truncate `ItemKNN` similarities to top-$K$ neighbors per item in CSR format (`~50 MB` vs `15.4 GB`), or index `float32` 64-d factor embeddings in **FAISS / HNSW** (`62K × 64 × 4 ≈ 16 MB`, `< 5 ms` approximate top-200 retrieval), then apply `HybridRecommender` + `MMR` only to those top-200 candidates.
+  2. **Decoupled Inference Service & External Artifact Store:** Move model unpickling/serving out of Streamlit into a stateless **FastAPI** service backed by cloud object storage (S3/GCS) + a versioned model registry (keeping Streamlit purely as a thin frontend) and cache hot user/popular slates in **Redis**.
+  3. **Partitioned Out-of-Core Data Layer:** Replace full in-memory pandas `read_csv()` / DataFrame merges with partitioned Parquet + **DuckDB** / BigQuery aggregations and offline precomputed EDA/metrics summaries.
+
 ---
 
 ## Part 3 — Deep Technical Follow-Up Q&As
 
-### Q5. Why did `streamlit run app/app.py` and `python -m streamlit run app/app.py` fail differently on `import app._shared` before the `app/__init__.py` + `sys.path[:1]` fixes?
+### Q6. Why did `streamlit run app/app.py` and `python -m streamlit run app/app.py` fail differently on `import app._shared` before the `app/__init__.py` + `sys.path[:1]` fixes?
 - **Answer:** First, without `app/__init__.py`, prepending `app/` to `sys.path` caused `import app` to match `app/app.py` (a single module) instead of the `app/` package directory, raising `No module named 'app._shared'`. Second, under `python -m streamlit run app/app.py`, Python puts `ROOT` on `sys.path`, then Streamlit prepends `app/` at index `0` (`[ROOT/app, ROOT, ...]`). Checking `if str(ROOT) not in sys.path:` evaluated `False` because `ROOT` was already at index `1`, leaving `ROOT/app` first! Checking `if sys.path[:1] != [str(ROOT)]: sys.path.insert(0, str(ROOT))` puts `ROOT` at index `0` in **both** launch modes (`tests/test_app_smoke.py`).
 
-### Q6. Why does `src/train_all.py --split train_val` keep `cluster_cold_start` on `train` by default?
+### Q7. Why does `src/train_all.py --split train_val` keep `cluster_cold_start` on `train` by default?
 - **Answer:** Role 4's `results/cluster_profiles.csv`, `results/user_clusters.csv`, and `tests/test_clustering.py::test_saved_model_matches_the_saved_profiles` expect `cluster_cold_start.joblib` (`names_`, cluster sizes) to match the discovered `train` segments displayed on `3_Audience_Segments.py`. Keeping `TRAIN_ONLY_MODELS = {"cluster_cold_start"}` on `train` by default (while recording per-model `fit_split` / `split_hash` in `reference_predictions.csv`) lets `--split train_val` refit all 8 recommenders cleanly without breaking segment parity unless `--refit-clusters` is explicitly passed.
