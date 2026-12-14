@@ -1,0 +1,420 @@
+{
+  "splits": [
+    {
+      "name": "train",
+      "ratings": 69963,
+      "percent": 70,
+      "users": 943,
+      "mean_rating": 3.6
+    },
+    {
+      "name": "validation",
+      "ratings": 10037,
+      "percent": 10,
+      "users": 943,
+      "mean_rating": 3.42
+    },
+    {
+      "name": "test",
+      "ratings": 20000,
+      "percent": 20,
+      "users": 943,
+      "mean_rating": 3.33
+    }
+  ],
+  "final_models": {
+    "tested_on": "test",
+    "models": 9,
+    "best": {
+      "RMSE": {
+        "model": "Matrix Factorization (Biased SVD)",
+        "value": 0.9683,
+        "better": "lowest"
+      },
+      "MAE": {
+        "model": "Item-Based CF (Item-KNN)",
+        "value": 0.7665,
+        "better": "lowest"
+      },
+      "NDCG@10": {
+        "model": "Most-Rated Baseline (Rating Count)",
+        "value": 0.091,
+        "better": "highest"
+      },
+      "Precision@10": {
+        "model": "Most-Rated Baseline (Rating Count)",
+        "value": 0.0726,
+        "better": "highest"
+      },
+      "Coverage": {
+        "model": "Item-Based CF (Item-KNN)",
+        "value": 0.4625,
+        "better": "highest"
+      },
+      "Diversity": {
+        "model": "Bias Baseline (μ + b_u + b_i)",
+        "value": 0.7574,
+        "better": "highest"
+      },
+      "Novelty": {
+        "model": "User-Based CF (User-KNN)",
+        "value": 7.5836,
+        "better": "highest"
+      },
+      "Personalisation": {
+        "model": "Item-Based CF (Item-KNN)",
+        "value": 0.8723,
+        "better": "highest"
+      }
+    }
+  },
+  "comparisons": [
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Content-Based (Genres + Decade + Prior)",
+      "metric": "NDCG@10",
+      "value_a": 0.0802,
+      "value_b": 0.0772,
+      "difference": 0.003,
+      "interval_95": [
+        0.0012,
+        0.0048
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Content-Based (Genres + Decade + Prior)",
+      "metric": "Precision@10",
+      "value_a": 0.0639,
+      "value_b": 0.0609,
+      "difference": 0.003,
+      "interval_95": [
+        0.0009,
+        0.0051
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Content-Based (Genres + Decade + Prior)",
+      "metric": "Recall@10",
+      "value_a": 0.058,
+      "value_b": 0.0552,
+      "difference": 0.0028,
+      "interval_95": [
+        0.0006,
+        0.0052
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Content-Based (Genres + Decade + Prior)",
+      "metric": "HitRate@10",
+      "value_a": 0.3664,
+      "value_b": 0.3576,
+      "difference": 0.0088,
+      "interval_95": [
+        -0.0022,
+        0.021
+      ],
+      "significant": false
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Content-Based (Genres + Decade + Prior)",
+      "metric": "MAP@10",
+      "value_a": 0.0375,
+      "value_b": 0.036,
+      "difference": 0.0015,
+      "interval_95": [
+        0.0004,
+        0.0025
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Item-Based CF (Item-KNN)",
+      "metric": "NDCG@10",
+      "value_a": 0.0802,
+      "value_b": 0.0381,
+      "difference": 0.042,
+      "interval_95": [
+        0.0343,
+        0.0497
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Item-Based CF (Item-KNN)",
+      "metric": "Precision@10",
+      "value_a": 0.0639,
+      "value_b": 0.0353,
+      "difference": 0.0286,
+      "interval_95": [
+        0.0228,
+        0.0342
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Item-Based CF (Item-KNN)",
+      "metric": "Recall@10",
+      "value_a": 0.058,
+      "value_b": 0.0244,
+      "difference": 0.0336,
+      "interval_95": [
+        0.0269,
+        0.0406
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Item-Based CF (Item-KNN)",
+      "metric": "HitRate@10",
+      "value_a": 0.3664,
+      "value_b": 0.2163,
+      "difference": 0.1501,
+      "interval_95": [
+        0.1214,
+        0.1799
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Item-Based CF (Item-KNN)",
+      "metric": "MAP@10",
+      "value_a": 0.0375,
+      "value_b": 0.0158,
+      "difference": 0.0217,
+      "interval_95": [
+        0.0169,
+        0.0267
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Most-Rated Baseline (Rating Count)",
+      "metric": "NDCG@10",
+      "value_a": 0.0802,
+      "value_b": 0.091,
+      "difference": -0.0108,
+      "interval_95": [
+        -0.021,
+        -0.0006
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Most-Rated Baseline (Rating Count)",
+      "metric": "Precision@10",
+      "value_a": 0.0639,
+      "value_b": 0.0726,
+      "difference": -0.0087,
+      "interval_95": [
+        -0.0163,
+        -0.0014
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Most-Rated Baseline (Rating Count)",
+      "metric": "Recall@10",
+      "value_a": 0.058,
+      "value_b": 0.0724,
+      "difference": -0.0144,
+      "interval_95": [
+        -0.0239,
+        -0.0046
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Most-Rated Baseline (Rating Count)",
+      "metric": "HitRate@10",
+      "value_a": 0.3664,
+      "value_b": 0.4183,
+      "difference": -0.0519,
+      "interval_95": [
+        -0.0872,
+        -0.0166
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Hybrid Recommender (CF + Content)",
+      "model_b": "Most-Rated Baseline (Rating Count)",
+      "metric": "MAP@10",
+      "value_a": 0.0375,
+      "value_b": 0.0427,
+      "difference": -0.0052,
+      "interval_95": [
+        -0.0119,
+        0.0015
+      ],
+      "significant": false
+    },
+    {
+      "model_a": "Matrix Factorization (Biased SVD)",
+      "model_b": "Item-Based CF (Item-KNN)",
+      "metric": "NDCG@10",
+      "value_a": 0.0398,
+      "value_b": 0.0381,
+      "difference": 0.0016,
+      "interval_95": [
+        -0.0038,
+        0.007
+      ],
+      "significant": false
+    },
+    {
+      "model_a": "Matrix Factorization (Biased SVD)",
+      "model_b": "Item-Based CF (Item-KNN)",
+      "metric": "Precision@10",
+      "value_a": 0.034,
+      "value_b": 0.0353,
+      "difference": -0.0013,
+      "interval_95": [
+        -0.0058,
+        0.0029
+      ],
+      "significant": false
+    },
+    {
+      "model_a": "Matrix Factorization (Biased SVD)",
+      "model_b": "Item-Based CF (Item-KNN)",
+      "metric": "Recall@10",
+      "value_a": 0.0315,
+      "value_b": 0.0244,
+      "difference": 0.0071,
+      "interval_95": [
+        0.0022,
+        0.012
+      ],
+      "significant": true
+    },
+    {
+      "model_a": "Matrix Factorization (Biased SVD)",
+      "model_b": "Item-Based CF (Item-KNN)",
+      "metric": "HitRate@10",
+      "value_a": 0.2384,
+      "value_b": 0.2163,
+      "difference": 0.0221,
+      "interval_95": [
+        -0.0044,
+        0.0464
+      ],
+      "significant": false
+    },
+    {
+      "model_a": "Matrix Factorization (Biased SVD)",
+      "model_b": "Item-Based CF (Item-KNN)",
+      "metric": "MAP@10",
+      "value_a": 0.0163,
+      "value_b": 0.0158,
+      "difference": 0.0004,
+      "interval_95": [
+        -0.0029,
+        0.0038
+      ],
+      "significant": false
+    },
+    {
+      "model_a": "Audience Segment (Cluster Cold-Start)",
+      "model_b": "Popularity Baseline (Bayesian WR)",
+      "metric": "NDCG@10",
+      "value_a": 0.0904,
+      "value_b": 0.0866,
+      "difference": 0.0038,
+      "interval_95": [
+        -0.0029,
+        0.0105
+      ],
+      "significant": false
+    },
+    {
+      "model_a": "Audience Segment (Cluster Cold-Start)",
+      "model_b": "Popularity Baseline (Bayesian WR)",
+      "metric": "Precision@10",
+      "value_a": 0.0698,
+      "value_b": 0.0702,
+      "difference": -0.0004,
+      "interval_95": [
+        -0.005,
+        0.0039
+      ],
+      "significant": false
+    },
+    {
+      "model_a": "Audience Segment (Cluster Cold-Start)",
+      "model_b": "Popularity Baseline (Bayesian WR)",
+      "metric": "Recall@10",
+      "value_a": 0.0645,
+      "value_b": 0.0588,
+      "difference": 0.0057,
+      "interval_95": [
+        -0.0003,
+        0.012
+      ],
+      "significant": false
+    },
+    {
+      "model_a": "Audience Segment (Cluster Cold-Start)",
+      "model_b": "Popularity Baseline (Bayesian WR)",
+      "metric": "HitRate@10",
+      "value_a": 0.372,
+      "value_b": 0.3753,
+      "difference": -0.0033,
+      "interval_95": [
+        -0.0265,
+        0.0199
+      ],
+      "significant": false
+    },
+    {
+      "model_a": "Audience Segment (Cluster Cold-Start)",
+      "model_b": "Popularity Baseline (Bayesian WR)",
+      "metric": "MAP@10",
+      "value_a": 0.0449,
+      "value_b": 0.0416,
+      "difference": 0.0033,
+      "interval_95": [
+        -0.0014,
+        0.0081
+      ],
+      "significant": false
+    }
+  ],
+  "segments": [
+    {
+      "name": "Mystery & Horror viewers",
+      "size": 221,
+      "mean_rating": 3.54
+    },
+    {
+      "name": "Drama & Romance viewers",
+      "size": 332,
+      "mean_rating": 3.7
+    },
+    {
+      "name": "Animation & Children's viewers",
+      "size": 235,
+      "mean_rating": 3.59
+    },
+    {
+      "name": "Adventure & Sci-Fi viewers",
+      "size": 155,
+      "mean_rating": 3.68
+    }
+  ]
+}
