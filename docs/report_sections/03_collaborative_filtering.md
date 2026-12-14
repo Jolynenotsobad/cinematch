@@ -42,6 +42,10 @@ Both `UserKNN` and `ItemKNN` attach human-readable explanations (`explain_recomm
 
 All runs are saved in `results/knn_tuning.csv`, `results/mf_tuning.csv`, and `results/best_params.json`:
 
+![Validation RMSE vs k (UserKNN & ItemKNN)](../figures/collab_filtering/01_knn_rmse_vs_k.png)
+
+![Validation RMSE vs Latent Factors (Biased MF vs TruncatedSVD)](../figures/collab_filtering/02_mf_rmse_vs_factors.png)
+
 | Model | Best Validation Settings | Val RMSE | Val MAE | Fit Time | Artifact Size |
 |---|---|---:|---:|---:|---:|
 | `global_mean` | — | 1.1514 | 0.9549 | 0.02 s | — |
@@ -156,3 +160,21 @@ Example for user `1` (all models and users in `results/cf_explanations_sample.cs
 | `matrix_factorization` | 3 | Close Shave, A (1995) | 4.87 | Latent taste match with Brazil (1985) (rated 5/5) and Hudsucker Proxy, The (1994) (rated 5/5). |
 
 <!-- PHASE4:END -->
+
+---
+
+## 3.9 Profile Inference Latency & Explanation Audit (Phase 5)
+
+After Phase 4 refit, `recommend_for_profile()` was benchmarked across profile lengths (`1`, `3`, `5`, `20`, and `100` ratings, `k = 10`, `50` warmed-up runs) on the `train_val` artifacts, plus full `run_whatif()` calls (2× `recommend_for_profile` with a minimum-popularity filter):
+
+| Model | 1 rating | 3 ratings | 5 ratings | 20 ratings | 100 ratings | `run_whatif` (2× + filter) |
+|---|---:|---:|---:|---:|---:|---:|
+| `bias_baseline` | 0.27 ms | 0.29 ms | 0.29 ms | 0.33 ms | 0.40 ms | 112.04 ms |
+| `item_knn` | 1.13 ms | 1.33 ms | 1.50 ms | 2.10 ms | 6.22 ms | 167.07 ms |
+| `matrix_factorization` | 6.09 ms | 7.12 ms | 11.04 ms | 10.59 ms | 11.64 ms | 284.31 ms |
+| `user_knn` | 0.64 ms | 0.62 ms | 40.04 ms | 41.20 ms | 47.22 ms | 411.05 ms |
+
+![Role 2 Collaborative Filtering Summary](../figures/collab_filtering/03_role2_slide_summary.png)
+
+- **Speed optimization (`src/user_knn.py`):** Filtering `nz_u = np.flatnonzero(s > 0)` in `_knn_scores` before slicing `M`/`C` and skipping `np.argpartition` when `len(nz_u) <= k` reduced `_knn_scores` median time **2.7×** (`33.49 ms → 12.47 ms`) with zero change to `results/reference_predictions.csv`. All four CF models execute `recommend_for_profile` in `< 50 ms` (`> 40×` faster than the 2-second target).
+- **Explanation audit (`src/item_knn.py`, `src/matrix_factorization.py`):** Auditing Top-10 outputs across 100 users and edge-case profiles showed that positive item-similarity / latent-dot matches could cite disliked (`1/5` or `2/5`) movies. Both models now prefer liked movies (`>= 4/5`, falling back to `>= 3/5`) and explicitly indicate when all rated titles are low (`< 3/5`), preserving `100.0%` positive evidence share across the 200 seeded users (`tests/test_phase5_performance_explanations.py`).

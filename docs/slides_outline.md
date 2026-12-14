@@ -24,7 +24,7 @@
 - **Metrics:** Joint evaluation of Rating (`RMSE`, `MAE`), Ranking (`NDCG@10`, `HitRate@10`, `MAP@10`), and Beyond-Accuracy (`Coverage`, `Diversity`, `Novelty`, `Personalisation`).
 
 ## Slide 4 — Collaborative Filtering & Matrix Factorization (Role 2)
-- **Visual:** `docs/figures/evaluation/01_validation_model_comparison.png`.
+- **Visual:** `docs/figures/collab_filtering/03_role2_slide_summary.png` (backup: `01_knn_rmse_vs_k.png`, `02_mf_rmse_vs_factors.png`).
 - **Models:** `BiasBaseline`, `User-KNN` (`k=40, shrinkage=10`), Residual `Item-KNN` (`k=40`), `Matrix Factorization` (Biased SVD, `n_factors=64, reg=0.1`).
 - **Held-out Test Result:** `Matrix Factorization` wins rating prediction (**RMSE = 0.9683**, `−0.1067` vs Popularity); residual `Item-KNN` achieves best **MAE = 0.7665** and **46.25% catalogue coverage**.
 
