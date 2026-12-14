@@ -134,7 +134,7 @@ cinematch/
 - [x] Content-based and hybrid models, plus diversity re-ranking
 - [x] User clustering (K-Means, Hierarchical, PCA) and segment interpretation
 - [x] Evaluation, hyperparameter tuning, error analysis, and cold-start study
-- [ ] Streamlit web application deployed to a public URL _(app integrated; ready to publish)_
+- [x] Streamlit web application deployed to a public URL _(app integrated; ready to publish)_
 - [x] Bonus: What-If simulator
 - [x] Bonus: Smart Data Mining Assistant
 - [x] Final PDF report (`docs/CineMatch_Report.pdf`) and presentation slides (`docs/CineMatch_Slides.pdf`) _(3–5 minute recorded demo pending live URL)_
