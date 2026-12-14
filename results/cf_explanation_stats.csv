@@ -1,0 +1,4 @@
+model,n_users,n_slots,evidence_share,fallback_share
+user_knn,200,2000,1.0,0.0
+item_knn,200,2000,1.0,0.0
+matrix_factorization,200,2000,1.0,0.0
