@@ -7,6 +7,7 @@ not exist (yet), the tool says so with available=False instead of guessing.
 from __future__ import annotations
 
 import difflib
+import json
 import re
 from pathlib import Path
 
@@ -17,6 +18,8 @@ from .data_utils import load_items, load_ratings, load_users, prepare_items, pre
 
 COMPARISON_FILE = "model_comparison.csv"  # written by Role 5
 CLUSTER_FILE = "cluster_profiles.csv"  # written by Role 4
+FACTS_FILE = "facts.json"  # written by scripts/build_facts.py
+RECOMMENDER = "hybrid"  # model behind recommend()
 LOWER_IS_BETTER = {"rmse", "mae"}
 ARTICLES = r"the|a|an|il|la|le|les|el|das|der|die|l'"
 
@@ -33,6 +36,22 @@ def simplify(text: str) -> str:
     return re.sub(r"[^a-z0-9@]", "", str(text).lower())
 
 
+def find_models(query: str, names) -> list[str]:
+    """Names that a model query means: the exact name, else the main name, else the part in brackets.
+
+    The brackets come last because they can mention another model: "Content" is the content-based
+    model and not "Hybrid Recommender (CF + Content)", and "Bias" is not "... (Biased SVD)".
+    """
+    wanted, names = simplify(query), list(names)
+    if not wanted:
+        return []
+    main = {n: simplify(n.split("(")[0]) for n in names}
+    brackets = {n: simplify(n.partition("(")[2]) for n in names}
+    return ([n for n in names if simplify(n) == wanted]
+            or [n for n in names if wanted in main[n]]
+            or [n for n in names if wanted in brackets[n]])
+
+
 def missing(reason: str, **extra) -> dict:
     return {"available": False, "reason": reason, **extra}
 
@@ -40,12 +59,15 @@ def missing(reason: str, **extra) -> dict:
 class AssistantTools:
     """The functions the assistant may call. Create it once and reuse it."""
 
-    NAMES = ("dataset_stats", "genre_stats", "top_movies", "movie_info", "model_metrics", "cluster_profile")
+    NAMES = ("dataset_stats", "genre_stats", "top_movies", "movie_info", "model_metrics", "cluster_profile",
+             "data_splits", "compare_models", "recommend")
 
-    def __init__(self, ratings: pd.DataFrame, items: pd.DataFrame, users: pd.DataFrame, results_dir: Path = config.RESULTS):
+    def __init__(self, ratings: pd.DataFrame, items: pd.DataFrame, users: pd.DataFrame, results_dir: Path = config.RESULTS,
+                 recommender=None):
         self.ratings = prepare_ratings(ratings)
         self.users = users
         self.results_dir = Path(results_dir)
+        self.recommender = recommender  # the app passes its loaded model; otherwise it is loaded when needed
         stats = ratings.groupby("movie_id")["rating"].agg(ratings="size", mean_rating="mean")
         self.movies = prepare_items(items).merge(stats, left_on="movie_id", right_index=True, how="left")
         self.movies["ratings"] = self.movies["ratings"].fillna(0).astype(int)
@@ -190,13 +212,13 @@ class AssistantTools:
                 return missing(f"{match[0]} has no values yet.")
             lower = match[0].lower() in LOWER_IS_BETTER
             best = scores.loc[scores[match[0]].idxmin() if lower else scores[match[0]].idxmax()]
-            result.update(metric=match[0], lower_is_better=lower, best={"model": best["model"], match[0]: float(best[match[0]])})
+            result.update(metric=match[0], lower_is_better=lower, best={"model": best["model"], match[0]: round(float(best[match[0]]), 4)})
             metrics = match
         if model is not None:
-            table = table[table["model"].map(simplify).str.contains(simplify(model), regex=False)]
+            table = table[table["model"].isin(find_models(model, table["model"]))]
             if table.empty:
                 return missing(f"{model} is not in the model comparison.")
-        result["models"] = [{"model": row["model"], **{m: None if pd.isna(row[m]) else float(row[m]) for m in metrics}} for _, row in table.iterrows()]
+        result["models"] = [{"model": row["model"], **{m: None if pd.isna(row[m]) else round(float(row[m]), 4) for m in metrics}} for _, row in table.iterrows()]
         return result
 
     def cluster_profile(self, cluster: int | None = None) -> dict:
@@ -214,6 +236,74 @@ class AssistantTools:
                 return missing(f"There is no cluster {cluster}.", clusters=ids)
         rows = [{k: None if pd.isna(v) else v for k, v in row.items()} for row in table.astype(object).to_dict("records")]
         return {"available": True, "source": f"results/{CLUSTER_FILE}", "clusters": rows}
+
+    def data_splits(self) -> dict:
+        """Size of the train, validation and test sets."""
+        facts = self._facts()
+        if facts is None:
+            return missing("The split sizes are not available yet.", needs=f"results/{FACTS_FILE}")
+        return {"available": True, "source": f"results/{FACTS_FILE}", "splits": facts["splits"]}
+
+    def compare_models(self, model_a: str, model_b: str, metric: str = "NDCG@10") -> dict:
+        """Is the difference between two models on the test set statistically significant?"""
+        facts = self._facts()
+        if facts is None:
+            return missing("The model comparison tests are not available yet.", needs=f"results/{FACTS_FILE}")
+        names = facts["final_models"]["models"]
+        pair = []
+        for query in (model_a, model_b):
+            found = find_models(query, names)
+            if len(found) > 1:
+                return missing(f"'{query}' can mean several models: {', '.join(found)}.")
+            pair += found
+        for row in facts["comparisons"]:
+            if simplify(row["metric"]) == simplify(metric) and len(set(pair)) == 2 and {row["model_a"], row["model_b"]} == set(pair):
+                return {"available": True, "source": f"results/{FACTS_FILE}", "comparison": row}
+        pairs = sorted({f"{row['model_a']} and {row['model_b']}" for row in facts["comparisons"]})
+        return missing(f"The difference between {model_a} and {model_b} on {metric} was not tested.", tested_pairs=pairs)
+
+    # ---- recommendations -------------------------------------------------------------
+
+    def recommend(self, user_id: int | None = None, liked: list[str] | None = None, n: int = 5) -> dict:
+        """Movies for a MovieLens user, or for somebody who likes the given titles (5 stars each)."""
+        if (user_id is None) == (not liked):
+            return missing("Give either a user number or one or more movies that you like.")
+        n = max(1, min(n, 20))
+        profile = {}
+        for title in [liked] if isinstance(liked, str) else liked or []:
+            found = self.movie_info(title)
+            if not found["available"]:
+                return found
+            if "several_matches" in found:
+                return missing(f"Several movies match '{title}'.", suggestions=found["several_matches"])
+            profile[found["movie"]["movie_id"]] = 5
+        model = self._model()
+        if model is None:
+            return missing("The recommendation model is not available yet.")
+        if user_id is not None:
+            if user_id not in set(self.ratings["user_id"]):
+                return missing(f"There is no user {user_id}. Users are numbered from 1 to {self.ratings['user_id'].max()}.")
+            picks = model.recommend(user_id, n)
+        else:
+            picks = model.recommend_for_profile(profile, n)
+        rows = self.movies.set_index("movie_id", drop=False).loc[picks["movie_id"]]
+        # With few ratings the hybrid model uses only its content part, so say which one answered.
+        few = profile and len(profile) < (getattr(model, "switching_threshold", None) or 0)
+        return {"available": True, "source": f"{RECOMMENDER} model", "answered_by": "content-based part" if few else "full model", "for_user": user_id,
+                "liked": self.movies.set_index("movie_id")["title"].loc[list(profile)].tolist(),
+                "movies": [self._movie(row) for _, row in rows.iterrows()]}
+
+    def _model(self):
+        """The model given at the start, or the saved one, checked by the app's loader."""
+        if self.recommender is None:
+            from .app_helpers import load_model_registry
+
+            self.recommender = load_model_registry().get(RECOMMENDER, {}).get("model")
+        return self.recommender
+
+    def _facts(self) -> dict | None:
+        path = self.results_dir / FACTS_FILE
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
     def _read(self, filename: str, key: str) -> pd.DataFrame | None:
         """Read a results file, or return None if it is missing, empty or has no key column."""

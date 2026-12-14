@@ -59,6 +59,12 @@ def test_question_outside_the_data_is_refused(tools):
     assert len(gemini.requests) == 1
 
 
+@pytest.mark.parametrize("reply", ["cannot_answer", "Cannot answer."])
+def test_a_late_refusal_is_shown_in_our_words(tools, reply):
+    answer = ask_assistant("How many users are from Egypt?", tools, FakeGemini([("dataset_stats", {})], reply))
+    assert "don't have that information" in answer.text and answer.from_gemini
+
+
 def test_missing_information_is_not_phrased_by_the_model(tools):
     gemini = FakeGemini([("model_metrics", {"metric": "RMSE"})], "The best model is SVD.")
     answer = ask_assistant("Which algorithm wins on RMSE?", tools, gemini)

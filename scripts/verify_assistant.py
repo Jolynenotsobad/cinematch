@@ -52,6 +52,25 @@ def raw_values() -> dict:
     }
 
 
+def model_values() -> dict:
+    """Best models, the tested difference and the test set size, read from the source files."""
+    def rows(name):
+        with open(ROOT / "results" / name, encoding="utf-8") as file:
+            return list(csv.DictReader(file))
+
+    scores = {row["model"]: row for row in rows("model_comparison.csv")}
+    ranking = max(scores, key=lambda m: float(scores[m]["NDCG@10"]))
+    rating = min(scores, key=lambda m: float(scores[m]["RMSE"]))
+    test = next(r for r in rows("significance_tests.csv") if r["metric"] == "NDCG@10" and {r["model_a"].split()[0], r["model_b"].split()[0]} == {"Hybrid", "Most-Rated"})
+    significant = test["significant_bootstrap"] == test["significant_wilcoxon"] == "True"
+    return {
+        "ndcg": [ranking, f"{float(scores[ranking]['NDCG@10']):.4f}".rstrip("0")],
+        "rmse": [rating, f"{float(scores[rating]['RMSE']):.4f}".rstrip("0")],
+        "difference": [f"{float(test['mean_a']):.4f}", f"{float(test['mean_b']):.4f}", "is statistically significant" if significant else "not statistically significant"],
+        "test": [f"{len(load_splits()[2]):,}"],
+    }
+
+
 def segment_values() -> dict:
     """Largest and highest rating segment, from the cluster of every user and the train ratings."""
     with open(ROOT / "results" / "user_clusters.csv", encoding="utf-8") as file:
@@ -80,6 +99,11 @@ def in_order(text: str, expected: list[str]) -> bool:
     return True
 
 
+def matches(text: str, expected: list[str], *any_order) -> bool:
+    """Order matters when two things are compared, not for two facts about one movie."""
+    return all(in_order(text, [value]) for value in expected) if any_order else in_order(text, expected)
+
+
 def main() -> None:
     raw = raw_values()
     refusal, pending = ["don't have that information"], ["not available yet"]
@@ -89,7 +113,7 @@ def main() -> None:
         ("What is the most common genre?", raw["common"]),
         ("Which genre has the highest average rating?", raw["loved"]),
         ("What is the best comedy movie?", raw["comedy"]),
-        ("Tell me about The Godfather", raw["godfather"]),
+        ("Tell me about The Godfather", raw["godfather"], "any order"),
         ("Who directed Toy Story?", refusal),
         ("How many users are from Egypt?", refusal),
     ]
@@ -100,7 +124,15 @@ def main() -> None:
             ("Which is rated higher, The Godfather or Toy Story? Name the higher one first, with both averages.", raw["two_movies"]),
         ]
     tools = AssistantTools.load()
-    if not tools.model_metrics()["available"]:
+    if tools.model_metrics()["available"]:
+        models = model_values()
+        cases += [
+            ("Which model has the best NDCG@10?", models["ndcg"]),
+            ("Which model has the best RMSE?", models["rmse"]),
+            ("Is the hybrid model significantly better than the most rated baseline?", models["difference"]),
+            ("How many ratings are in the test set?", models["test"]),
+        ]
+    else:
         cases.append(("Which model has the best NDCG@10?", pending))
     if tools.cluster_profile()["available"]:
         segments = segment_values()
@@ -109,9 +141,9 @@ def main() -> None:
         cases.append(("Which cluster rates highest?", pending))
 
     lines, wrong = [], 0
-    for question, expected in cases:
+    for question, expected, *any_order in cases:
         answer = ask_assistant(question, tools)
-        correct = in_order(answer.text, expected)
+        correct = matches(answer.text, expected, *any_order)
         wrong += not correct
         text = answer.text.split(" You can ask")[0].replace("\n", " ").replace("|", "/")
         lines.append(f"| {question} | {text} | {', '.join(expected)} | {'✓' if correct else '✗'} |" + (f" {'Gemini' if answer.from_gemini else 'Keywords'} |" if key else ""))
@@ -120,7 +152,7 @@ def main() -> None:
 
     report = f"""# Assistant verification
 
-Written by `python scripts/verify_assistant.py`. The expected values are computed from the raw MovieLens files, the train split and the cluster of every user, without using the assistant's tools.
+Written by `python scripts/verify_assistant.py`. The expected values are computed from the raw MovieLens files, the splits, the result tables and the cluster of every user, without using the assistant's tools.
 
 **Answers from:** {f'Gemini ({model}), with the keyword fallback if a request fails' if key else 'the keyword fallback (no API key was set)'}
 

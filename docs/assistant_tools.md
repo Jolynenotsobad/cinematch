@@ -12,14 +12,17 @@ The assistant never produces a number itself. It calls one of the tools in `src/
 | `movie_info(title)` | Year, genres, number of ratings and average rating | MovieLens 100K |
 | `model_metrics(model, metric)` | Scores of the models and the best one for a metric | `results/model_comparison.csv` |
 | `cluster_profile(cluster)` | One audience segment or all of them | `results/cluster_profiles.csv` |
+| `data_splits()` | Ratings and users in the train, validation and test sets | `results/facts.json` |
+| `compare_models(model_a, model_b, metric)` | Whether the difference between two models is statistically significant | `results/facts.json` |
+| `recommend(user_id, liked, n)` | Movies for a MovieLens user, or for someone who likes the given titles | `artifacts/hybrid.joblib` |
 
-`recommend` and `explain_recommendation` are added when the trained models are in `artifacts/`.
+`results/facts.json` is written by `python scripts/build_facts.py` from the split files and the result tables. Run it again when one of these tables changes; a test fails if it is out of date. The result of `compare_models` and `recommend` is shown in a fixed sentence and Gemini does not rephrase it. A personal explanation for each recommended movie is on the Recommend page.
 
 ## Files from other roles
 
 A tool answers "not available yet" while its file does not exist. No code change is needed when the file arrives.
 
-**Role 5, `results/model_comparison.csv` (not in `main` yet):** one row per model. The first column is `model`, followed by one numeric column per metric, named as in the README table.
+**Role 5, `results/model_comparison.csv` (available):** one row per model. The first column is `model`, followed by one numeric column per metric, named as in the README table.
 
 ```
 model,RMSE,MAE,NDCG@10,Precision@10,Coverage
