@@ -37,6 +37,11 @@ Copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and fill in 
 GEMINI_API_KEY = "your-key-here"
 ```
 
+### Streamlit Community Cloud Free-Tier Memory Guard (`~1 GB` RAM)
+On Streamlit Cloud's free container, loading both raw DataFrames and all 9 model pickles must stay compact:
+- Combined `artifacts/*.joblib` footprint on disk is ~`20 MB` (`most_rated`: `0.11 MB` to `hybrid`: `7.40 MB`, using `float32` similarity/factor matrices and `joblib` `compress=3`).
+- `app/pages/6_Assistant.py` passes the already-cached `hybrid` model directly into `AssistantTools(..., recommender=registry.get("hybrid", {}).get("model"))` so the 9 artifacts are never unpickled twice in memory.
+
 ### Streamlit Community Cloud
 1. Open the app dashboard on Streamlit Community Cloud.
 2. Go to **Settings → Secrets**.
@@ -47,10 +52,9 @@ GEMINI_API_KEY = "your-key-here"
 
 ## 4. Branch Protection & GitHub Setup Checklist
 
+- [x] Verify GitHub Actions workflow `.github/workflows/ci.yml` runs `pytest -q` on Python 3.11 and passes.
 - [ ] Enable branch protection on `main` (**Require a pull request before merging** + **Require 1 approval** + **Require status checks to pass: `CI / test`**).
-- [ ] Verify GitHub Actions workflow `.github/workflows/ci.yml` runs `pytest -q` on Python 3.11 and passes.
-- [ ] Create GitHub Project board with one issue per phase deliverable.
-- [ ] Copy the live Streamlit Cloud URL into `README.md` (`**Live App:** ...`).
+- [ ] Copy the live Streamlit Cloud URL into `README.md` (`**Live App:** ...`) after publishing `main`.
 
 ---
 
@@ -60,3 +64,19 @@ Streamlit Community Cloud apps go to sleep after periods of inactivity. **15 min
 1. Open the public URL in a browser to wake the container and warm the `@st.cache_data` / `@st.cache_resource` caches.
 2. Test one existing-user recommendation, one cold-start genre recommendation, one What-If modification, and one Smart Assistant question.
 3. Verify zero tracebacks appear on any page.
+
+---
+
+## 6. Phase 5–6 Bug-Fix Log & Final App Verification Summary
+
+Issues identified during integration testing and code reviews and resolved in codebase:
+
+| Issue Caught | Root Cause | Fix & Verification |
+| :--- | :--- | :--- |
+| App crashed under `streamlit run app/app.py` (`'app' is not a package`) | Missing `app/__init__.py` caused `import app` to resolve to `app/app.py` | Added `app/__init__.py` + regression test (`tests/test_segments_page.py`, PR #25) |
+| `python -m streamlit run app/app.py` still hit `'app' is not a package` | `ROOT` was already at `sys.path[1]` behind `ROOT/app`, so `if str(ROOT) not in sys.path:` skipped re-inserting `ROOT` at index `0` | Updated all 9 `app/` files to `if sys.path[:1] != [str(ROOT)]: sys.path.insert(0, str(ROOT))`, verified across both launch modes + headless server boot (`tests/test_app_smoke.py`) |
+| `src/train_all.py` hardcoded pre-Phase-4 `content_based` / `hybrid` params & overwrote `train` clusters on `--split train_val` | Hardcoded `bayes_m=25`, `alpha=0.5`, `MatrixFactorization`; same split applied to all 9 models | Synced `build_models()` to read `best_params.json`, kept `cluster_cold_start` on `train` by default via `TRAIN_ONLY_MODELS`, added per-model `model_fit_splits` in `reference_predictions.csv` (`tests/test_train_all.py`) |
+| `6_Assistant.py` mode badge misreported Gemini API fallbacks as `"gemini (...)"` | Mode string checked `bool(api_key)` rather than `ans.from_gemini` | Added `format_assistant_mode()` in `src/app_helpers.py` and wired `"from_gemini"` into `6_Assistant.py` |
+| `AssistantTools._model()` risked reloading all 9 `.joblib` files on first `recommend()` | `load_model_registry()` called without reusing Streamlit's cached registry | Passed cached `registry.get("hybrid", {}).get("model")` into `AssistantTools(..., recommender=...)` (PR #28) |
+
+- **8-Page Render & Interactive Smoke Verification (`tests/test_app_smoke.py`):** Verified all 8 Streamlit pages (`app.py` + `1`..`7`) render without exceptions via `AppTest`, along with interactive Existing User / Cold-Start Genres (`2_Recommend`), What-If perturbation + caveat (`5_What_If`), and grounded Q&A (`6_Assistant`) (`233 passed` across the full `pytest` suite).

@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
+if sys.path[:1] != [str(ROOT)]:
     sys.path.insert(0, str(ROOT))
 
 import streamlit as st  # noqa: E402
@@ -67,6 +67,14 @@ if b3.button("Dataset sparsity?"):
     sample_q = "How sparse is the matrix?"
 if b4.button("Best model on NDCG@10?"):
     sample_q = "Which model has the highest NDCG@10?"
+
+b5, b6, b7 = st.columns(3)
+if b5.button("Best model on RMSE?"):
+    sample_q = "Which model has the best RMSE?"
+if b6.button("Hybrid vs Most-Rated significant?"):
+    sample_q = "Is the hybrid model significantly better than the most rated baseline?"
+if b7.button("Recommend movies like Star Wars"):
+    sample_q = "Recommend movies like Star Wars"
 
 for item in st.session_state.assistant_history:
     with st.chat_message("user"):
