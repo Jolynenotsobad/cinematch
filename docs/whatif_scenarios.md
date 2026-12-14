@@ -2,7 +2,16 @@
 
 > **Mandatory Caveat:** *The simulator shows how the model responds to changed inputs; it does not establish causation or what the real user would enjoy.*
 
-All three scenarios below were executed with `src/whatif.py` (`run_whatif`) calling the real `ContentBased.recommend_for_profile()` twice (before and after each perturbation) on the frozen MovieLens 100K training split (`69,963` ratings, `seed = 42`). Full reproducible code is in `notebooks/04_content_hybrid.ipynb` (Section 8).
+All four scenarios below were executed with `src/whatif.py` (`run_whatif`) calling the real `recommend_for_profile()` twice (before and after each perturbation, `seed = 42`): Scenarios A–C run on `ContentBased` (`train`, `69,963` ratings) and Scenario D runs on `HybridRecommender` (`train + val`, `80,000` ratings). Full reproducible code is in `notebooks/04_content_hybrid.ipynb`.
+
+| Scenario | Starting Profile | Perturbation | Model | `Jaccard@10` | Turnover (New / Dropped) | Runtime |
+| :--- | :--- | :--- | :--- | ---: | :---: | ---: |
+| **A** | User #696 (Drama fan) | Add five 5★ Sci-Fi classics | `ContentBased` | **0.11** | 8 / 8 | 60.1 ms |
+| **B** | User #584 (Sci-Fi fan) | Rerate 3 *Star Trek* films 5★ → 1★ | `ContentBased` | **0.43** | 4 / 4 | 239.7 ms |
+| **C** | User #585 (Cold-start) | Grow history 3 → 20 ratings | `ContentBased` | **0.00** | 10 / 10 | 192.2 ms |
+| **D** | User #196 (Hybrid) | Shift CF weight `α = 0.0 → 1.0` | `HybridRecommender` | **0.00** | 10 / 10 | 98.8 ms |
+
+*Live `train + val` artifact check (matching `app/pages/5_What_If.py`):* Re-running Scenarios A–C on the committed `train + val` `artifacts/content_based.joblib` confirms the same qualitative shifts and sub-200 ms latency — Scenario A: `Jaccard@10 = 0.18` (7 new / 7 dropped, `175 ms`); Scenario B: `Jaccard@10 = 0.54` (3 new / 3 dropped, `80 ms`); Scenario C: `Jaccard@10 = 0.00` (10 new / 10 dropped, `75 ms`).
 
 ---
 

@@ -112,8 +112,14 @@ Applying `mmr_rerank()` to the top-50 hybrid candidates at `λ = 0.5` raises `ND
 
 ![Hybrid MMR accuracy vs diversity trade-off](../figures/content_hybrid/09_hybrid_mmr_tradeoff.png)
 
-### Final Artifacts (`train + val` Refit)
-Both `artifacts/content_based.joblib` (`0.24 MB`) and `artifacts/hybrid.joblib` (`7.40 MB`) are refit on `train + val` (`80,000` ratings; `test` untouched), saved via `save_model_artifact(..., fit_split="train_val")`, logged in `results/experiments.csv` and `results/best_params.json`, and verified `status == "loaded"` in `load_model_registry()`.
+### Final Artifacts (`train + val` Refit) & Held-Out Test Verification
+Both `artifacts/content_based.joblib` (`0.24 MB`) and `artifacts/hybrid.joblib` (`7.40 MB`) are refit on `train + val` (`80,000` ratings; `test` untouched), saved via `save_model_artifact(..., fit_split="train_val")`, logged in `results/experiments.csv` and `results/best_params.json`, and verified `status == "loaded"` with zero mismatches against `results/reference_predictions.csv`.
+
+In Role 5's single-touch held-out test evaluation (`20,000` ratings, `906` test users, `results/model_comparison.csv` and `results/significance_tests.csv`):
+- **`HybridRecommender` (`ItemKNN + ContentBased`, `α = 0.2`, switching `< 10`):** achieves **Test `NDCG@10 = 0.0802`**, `HitRate@10 = 0.3664`, `Coverage = 21.34%` (**5.0×** `MostRated`'s `4.28%`), and `Personalisation = 0.8089`. Paired bootstrap (`2,000` resamples) confirms statistically significant `NDCG@10` gains over **both** parent models: **+0.0030** over `ContentBased` (`0.0772`, $p = 0.0020$ bootstrap / $p = 0.0002$ Wilcoxon) and **+0.0420** over residual `ItemKNN` (`0.0381`, $p = 0.0005$).
+- **Cold-item & zero-shot resilience (`results/item_cold_start.csv`):** `HybridRecommender` achieves the **lowest cold-item RMSE (`1.1624`)** and **lowest zero-shot RMSE (`1.2757`)** across all 9 models in the project.
+- **Held-out test MMR post-processing check (`λ = 0.5`):** Applying `mmr_rerank()` to the top-50 `Hybrid` candidates on held-out test (`906` users) reproduces and strengthens the validation gain: `NDCG@10` rises from **`0.0802 → 0.0832`** (`+0.0030`), `HitRate@10` rises from **`0.3664 → 0.3918`** (`+2.54 pp`), and `Diversity@10` jumps **+41.8%** (`0.4718 → 0.6688`). In `app/pages/2_Recommend.py`, base `Hybrid` is served by default so UI rankings match `results/reference_predictions.csv` and `results/model_comparison.csv` 1-to-1, while `mmr_rerank()` is available as an explicit post-processing layer in `src/content_hybrid.py`.
+- **Strict 5★ relevance check (`results/threshold_sensitivity.csv`):** When only 5★ favorites count as relevant (`rating >= 5`, `702` users), **`Hybrid` (`0.0903`) overtakes `MostRated` (`0.0865`)** on both `NDCG@10` and `HitRate@10` (`0.3177` vs `0.3148`), confirming that `Hybrid` prioritizes movies users genuinely love rather than raw blockbuster watch volume.
 
 ---
 
