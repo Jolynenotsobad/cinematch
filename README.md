@@ -28,6 +28,11 @@
     - [3. Download Data, Build Splits & Train Models](#3-download-data-build-splits--train-models)
     - [4. Launch the Streamlit Application](#4-launch-the-streamlit-application)
     - [5. Run Tests & Configure AI Assistant (Optional)](#5-run-tests--configure-ai-assistant-optional)
+  - [📖 User & Deployment Manual](#-user--deployment-manual)
+    - [1. Page-by-Page App Guide](#1-page-by-page-app-guide)
+    - [2. CLI Commands Reference](#2-cli-commands-reference)
+    - [3. Deploying to Streamlit Community Cloud](#3-deploying-to-streamlit-community-cloud)
+    - [4. Troubleshooting](#4-troubleshooting)
   - [🤝 Git & Team Collaboration Guide](#-git--team-collaboration-guide)
   - [🔍 Limitations & Future Work](#-limitations--future-work)
   - [👥 Team Members & Roles](#-team-members--roles)
@@ -205,6 +210,53 @@ pytest -q
 ```
 
 To enable LLM-powered responses in the AI assistant, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and add your API key. Without an API key, the assistant automatically falls back to a local keyword-based mode.
+
+---
+
+## 📖 User & Deployment Manual
+
+### 1. Page-by-Page App Guide
+
+| Page | Purpose | How to Use It |
+| :--- | :--- | :--- |
+| **Home (`app/app.py`)** | System overview & model readiness | Displays dataset KPIs (`100,000` ratings, `943` users, `1,682` movies, `93.7%` sparsity) and verifies all `9 / 9` `.joblib` artifacts in **Model Registry Status**. |
+| **1 · Overview & EDA** | Interactive exploratory analysis | Inspect rating distributions, user activity skew, genre popularity vs. average rating, and release-decade trends. |
+| **2 · Recommend** | Live Top-K movie recommendations | Choose **Existing User ID** (`1`–`943`, with history aligned to the model's fit split), **Build Custom Profile** (rate individual movies), or **Cold-Start (Favorite Genres)**; switch models (`Hybrid` default) and adjust `K` (`5`–`25`). |
+| **3 · Audience Segments** | Unsupervised user clustering (`K = 4`) | Browse persona cards in **The segments**, inspect genre lift + 2D PCA in **Compare them**, or assign your own rated movies / genres in **Find your segment**. |
+| **4 · Model Comparison** | Held-out test evaluation & logs | Explore `results/model_comparison.csv`, interactive metric bar & trade-off scatter plots, paired bootstrap/Wilcoxon significance tests, and `results/experiments.csv`. |
+| **5 · What-If Simulator** | Counterfactual sensitivity analysis | Load a baseline profile, edit movie ratings, boost genres, or shift Hybrid `α` (`0.0 → 1.0`) to inspect live Top-K turnover (`Jaccard@K`), rank slope, and genre-mix changes *(model sensitivity, not causation)*. |
+| **6 · Smart Assistant** | Grounded Q&A & recommendations | Ask natural-language questions or click sample prompts about dataset stats, genres, segments, significance tests, or recommendations; expand **View grounded tool evidence** to inspect the backing tool JSON and runtime mode (`gemini` vs. fallback). |
+| **7 · About** | Methodology, citation & roster | Reviews the Harper & Konstan (2015) citation, chronological 70/10/20 protocol, disclaimers, and all 6 team roles. |
+
+### 2. CLI Commands Reference
+
+| Command | Purpose |
+| :--- | :--- |
+| `python -m src.download_data` | Downloads MovieLens 100K into `data/raw/ml-100k` (git-ignored). |
+| `python -m src.make_splits` | Builds leak-free chronological `train` / `val` / `test` splits (`SEED = 42`). |
+| `python -m src.train_all --split train_val` | Refits recommenders on `train + val` (keeping `cluster_cold_start` aligned on `train` by default), saves `< 20 MB` `.joblib` envelopes, and verifies `results/reference_predictions.csv`. |
+| `python scripts/build_facts.py` | Regenerates `results/facts.json` from splits and `results/*.csv` tables. |
+| `python scripts/verify_assistant.py` | Verifies Smart Assistant accuracy against ground truth (`docs/assistant_verification.md`). |
+| `streamlit run app/app.py` *(or `python -m streamlit run app/app.py`)* | Launches the multipage web app locally at `http://localhost:8501`. |
+| `pytest -q` | Runs the full automated test suite (uses synthetic fixtures in CI; includes 8-page `AppTest` smoke checks when MovieLens data is present). |
+
+### 3. Deploying to Streamlit Community Cloud
+
+1. Push reviewed, CI-green changes to `main` on `https://github.com/Jolynenotsobad/cinematch`.
+2. In **[share.streamlit.io](https://share.streamlit.io/)**, click **Create app** and set:
+   - **Repository:** `Jolynenotsobad/cinematch` | **Branch:** `main` | **Main file path:** `app/app.py`
+   - **Python version (Advanced settings):** `3.11`
+3. Optional AI key: open **Settings → Secrets** and add `GEMINI_API_KEY = "your-key-here"` (never commit secrets to Git).
+4. Once live, paste the public URL at the top of `README.md` (`**Live App:** ...`) and open the URL 10–15 minutes before any demo so caches warm up cleanly (see [`docs/deployment_notes.md`](docs/deployment_notes.md)).
+
+### 4. Troubleshooting
+
+| Symptom | Likely Cause & Fix |
+| :--- | :--- |
+| First boot takes ~10 seconds | App is downloading `ml-100k.zip` once into `data/raw/` and warming `@st.cache_data` / `@st.cache_resource` caches; subsequent runs are cached. |
+| `stale split/config` badge in Model Registry | Artifact `split_hash` does not match active splits; run `python -m src.train_all --split train_val` to rebuild verified artifacts. |
+| Smart Assistant shows `deterministic_keyword_router (gemini fallback)` | `GEMINI_API_KEY` is missing, rate-limited, or failed verification; verify `.streamlit/secrets.toml` or Streamlit Cloud Secrets (keyword mode continues working offline). |
+| `test_facts_file_matches_the_result_tables` fails | A table in `results/*.csv` changed without updating `results/facts.json`; run `python scripts/build_facts.py`. |
 
 ---
 

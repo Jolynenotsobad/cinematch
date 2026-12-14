@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
+if sys.path[:1] != [str(ROOT)]:
     sys.path.insert(0, str(ROOT))
 
 import plotly.express as px  # noqa: E402
@@ -25,6 +25,7 @@ st.caption(
 )
 
 comp_df, comp_err = load_csv_artifact(config.RESULTS / "model_comparison.csv")
+sig_df, _ = load_csv_artifact(config.RESULTS / "significance_tests.csv")
 exp_df, exp_err = load_csv_artifact(config.RESULTS / "experiments.csv")
 
 if comp_df is not None:
@@ -83,10 +84,14 @@ if comp_df is not None:
             fig_sc.update_traces(textposition="top center", marker={"size": 12})
             fig_sc.update_layout(height=400)
             st.plotly_chart(fig_sc, use_container_width=True)
+
+    if sig_df is not None:
+        st.subheader("Statistical Significance Tests (Paired Bootstrap & Wilcoxon)")
+        st.dataframe(sig_df, use_container_width=True, hide_index=True)
 else:
     st.info(
         "`results/model_comparison.csv` has not been generated yet. "
-        "It will appear here automatically once **Role 5 (Eslam Safwat)** runs the evaluation harness."
+        "It will appear here automatically once the evaluation harness has been run."
     )
 
 st.divider()
