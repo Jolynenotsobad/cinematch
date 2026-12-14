@@ -36,8 +36,8 @@
 
 ## Slide 6 — Unsupervised Audience Mining (Role 4)
 - **Visual:** `docs/figures/clustering/03_clusters_pca.png` + `docs/figures/clustering/05_genre_profile.png`.
-- **Method:** 24 behavioral features (no demographics in clustering inputs) → K-Means (`K = 4`) validated against Ward Hierarchical Clustering (*Mystery & Horror*, *Drama & Romance*, *Animation & Children's*, *Adventure & Sci-Fi*).
-- **Cold-Start Impact:** `Cluster Cold-Start` reaches **Test NDCG@10 = 0.0904** and best **MAP@10 = 0.0449**, giving new users an instant interpretable persona + genre-matched recommendations.
+- **Method:** 21 behavioral features (no demographics in clustering inputs) → K-Means (`K = 4`), compared with Ward Hierarchical Clustering (partial agreement, ARI `0.33`) (*Mystery & Horror*, *Drama & Romance*, *Animation & Children's*, *Adventure & Sci-Fi*).
+- **Cold-Start Impact:** `Cluster Cold-Start` reaches **Test NDCG@10 = 0.0904** and best **MAP@10 = 0.0449**, level with popularity (difference not significant) and more varied. The groups overlap (silhouette `0.10`).
 
 ## Slide 7 — Final Held-Out Test Comparison & Significance (Role 5)
 - **Visual:** `docs/figures/evaluation/01b_test_model_comparison.png` + `02_significance_bootstrap_ci.png`.
