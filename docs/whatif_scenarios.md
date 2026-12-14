@@ -11,6 +11,8 @@ All four scenarios below were executed with `src/whatif.py` (`run_whatif`) calli
 | **C** | User #585 (Cold-start) | Grow history 3 → 20 ratings | `ContentBased` | **0.00** | 10 / 10 | 192.2 ms |
 | **D** | User #196 (Hybrid) | Shift CF weight `α = 0.0 → 1.0` | `HybridRecommender` | **0.00** | 10 / 10 | 98.8 ms |
 
+*Live `train + val` artifact check (matching `app/pages/5_What_If.py`):* Re-running Scenarios A–C on the committed `train + val` `artifacts/content_based.joblib` confirms the same qualitative shifts and sub-200 ms latency — Scenario A: `Jaccard@10 = 0.18` (7 new / 7 dropped, `175 ms`); Scenario B: `Jaccard@10 = 0.54` (3 new / 3 dropped, `80 ms`); Scenario C: `Jaccard@10 = 0.00` (10 new / 10 dropped, `75 ms`).
+
 ---
 
 ## Scenario A: Drama-Loving User Adds Five 5★ Sci-Fi Movies

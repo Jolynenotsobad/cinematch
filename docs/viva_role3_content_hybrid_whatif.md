@@ -43,8 +43,11 @@
 
 ## Part 3 — Deep Mock-Viva Follow-Up Questions
 
-### Q5. Why did MMR diversity re-ranking at `λ = 0.5` actually *increase* `NDCG@10` (`0.0550 → 0.0560`) instead of trading off accuracy?
-- **Answer:** Without MMR, `ContentBased` and `Hybrid` often pack multiple slots of the Top-10 list with near-duplicate movies from the user's single dominant genre. If a user's held-out relevant test items span two or three genres (mean user genre entropy is `3.31` bits), spreading the Top-10 slots across distinct genres at `λ = 0.5` reduces redundant misses, lifting `HitRate@10` (`0.2546 → 0.2627`) and `NDCG@10` (`0.0550 → 0.0560`) while increasing intra-list diversity by **+39.6%** (`0.4767 → 0.6653`). Only when `λ` drops below `0.3` does accuracy begin to fall.
+### Q5. Why did MMR diversity re-ranking at `λ = 0.5` actually *increase* `NDCG@10` — did that gain hold on held-out test, and is MMR active in the app?
+- **Answer:** Without MMR, `ContentBased` and `Hybrid` often pack multiple slots of the Top-10 list with near-duplicate movies from the user's single dominant genre. Because users' held-out relevant movies span multiple genres (mean user genre entropy is `3.31` bits), spreading the Top-10 slots across distinct genres at `λ = 0.5` reduces redundant misses:
+  - **On validation (`868` users):** `NDCG@10` rises `0.0550 → 0.0560`, `HitRate@10` rises `0.2546 → 0.2627`, and `Diversity@10` jumps **+39.6%** (`0.4767 → 0.6653`).
+  - **On held-out test (`906` users):** The gain holds and strengthens — `NDCG@10` rises **`0.0802 → 0.0832`**, `HitRate@10` rises **`0.3664 → 0.3918`**, and `Diversity@10` jumps **+41.8%** (`0.4718 → 0.6688`).
+  - **In the Streamlit app (`app/pages/2_Recommend.py`):** Base `Hybrid` (`results/model_comparison.csv`) is served by default so live UI rankings maintain exact 1-to-1 golden parity with `results/reference_predictions.csv`, while `mmr_rerank()` lives in `src/content_hybrid.py` as a clean post-processing re-ranker ready to wire behind an optional diversity slider.
 
 ### Q6. Why did you choose `switching_threshold = 10` for the switching hybrid?
 - **Answer:** Both by Playbook protocol and empirical validation (`results/hybrid_switching_cold_start.csv` & `results/cold_start_curves.csv`, 5-fold user cold-start). For users with `n ∈ {0, 1, 3, 5}` known ratings, collaborative neighbours are noisy and the pure weighted hybrid trails `ContentBased` at every single point (`0.0369–0.0532` vs `0.0384–0.0555`). At **`n = 10`**, collaborative signals stabilize and the weighted hybrid overtakes pure `ContentBased` (`0.0412` vs `0.0402` on the 7-model study; `0.0421` vs `0.0413` on Role 3's curve), making `n = 10` the exact empirical crossover.
