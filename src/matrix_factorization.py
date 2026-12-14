@@ -138,6 +138,8 @@ class MatrixFactorization(_RatingBaseline):
         if len(liked) == 0:
             liked = np.flatnonzero((dots > 0) & (rated_vals >= 3.0))
         if len(liked) == 0:
+            if (rated_vals < 3.0).all():
+                return "Latent bias estimate (no liked matches; steered away from your low-rated movies)."
             return "Latent bias estimate aligned with your overall rating level."
         contrib = dots * np.maximum(rated_vals - 2.5, 0.5)
         best = liked[np.argsort(-contrib[liked])[:2]]

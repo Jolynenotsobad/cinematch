@@ -127,6 +127,8 @@ class ItemKNN(_RatingBaseline):
         if len(liked) == 0:
             liked = np.flatnonzero((sims > 0) & (rated_vals >= 3.0))
         if len(liked) == 0:
+            if (rated_vals < 3.0).all():
+                return "Bias baseline fallback (no liked matches; avoids movies similar to your low ratings)."
             return "Bias baseline fallback (no similar liked movies)."
         contrib = sims * np.maximum(rated_vals - 2.5, 0.5)
         best_local = liked[np.argsort(-contrib[liked])[:2]]

@@ -92,6 +92,8 @@ def test_explanations_resolve_titles_and_never_cite_disliked_movies(ratings, ite
             assert all(isinstance(t, str) and len(t) > 0 for t in enriched["explanation"])
             if model is not uknn:
                 assert not enriched["explanation"].str.contains(r"\(rated [12]/5\)").any()
+                if prof is all_disliked:
+                    assert enriched["explanation"].str.contains("low").all()
 
     # Check exact arithmetic of UserKNN neighbour explanation for an existing user
     uid = int(train["user_id"].iloc[0])
