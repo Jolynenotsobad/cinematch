@@ -15,7 +15,7 @@ from src import config, llm_client  # noqa: E402
 from src.app_helpers import format_assistant_mode, validate_chat_input  # noqa: E402
 from src.assistant import AssistantTools  # noqa: E402
 
-st.set_page_config(page_title="Smart Assistant | CineMatch", page_icon="CM", layout="wide")
+st.set_page_config(page_title="Smart Assistant | CineMatch", page_icon=":material/chat:", layout="wide")
 
 ratings, items, users, train, val, test, registry = safe_load_all()
 

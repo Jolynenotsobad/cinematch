@@ -25,7 +25,7 @@ from src.app_helpers import (  # noqa: E402
 from src.content_hybrid import HybridRecommender  # noqa: E402
 from src.whatif import WHATIF_CAVEAT, run_whatif  # noqa: E402
 
-st.set_page_config(page_title="What-If Simulator | CineMatch", page_icon="CM", layout="wide")
+st.set_page_config(page_title="What-If Simulator | CineMatch", page_icon=":material/tune:", layout="wide")
 
 ratings, items, users, train, val, _, registry = safe_load_all()
 available = get_available_models(registry)

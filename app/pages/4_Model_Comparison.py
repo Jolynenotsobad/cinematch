@@ -15,7 +15,7 @@ from app._shared import CINEMA_PALETTE, CINEMA_SCALE, safe_load_all, style_fig  
 from src import config  # noqa: E402
 from src.app_helpers import load_csv_artifact  # noqa: E402
 
-st.set_page_config(page_title="Model Comparison | CineMatch", page_icon="CM", layout="wide")
+st.set_page_config(page_title="Model Comparison | CineMatch", page_icon=":material/analytics:", layout="wide")
 
 safe_load_all()
 

@@ -20,7 +20,7 @@ from src.app_helpers import get_available_models  # noqa: E402
 
 st.set_page_config(
     page_title="CineMatch — Movie Recommendation & Audience Mining",
-    page_icon="CM",
+    page_icon=":material/movie:",
     layout="wide",
 )
 

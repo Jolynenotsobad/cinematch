@@ -93,7 +93,7 @@ def style_fig(fig, *, height: int | None = None):
         "plot_bgcolor": "rgba(21,25,35,0.55)",
         "font": {"family": "Plus Jakarta Sans, sans-serif", "color": "#EAECEF", "size": 12},
         "title_font": {"size": 14, "color": "#F9FAFB"},
-        "margin": {"l": 16, "r": 16, "t": 44, "b": 20},
+        "margin": {"l": 16, "r": 16, "t": 44, "b": 48},
         "hoverlabel": {
             "bgcolor": "#151923",
             "bordercolor": "rgba(255,255,255,0.16)",

@@ -16,7 +16,7 @@ import streamlit as st  # noqa: E402
 from app._shared import CINEMA_PALETTE, CINEMA_SCALE, safe_load_all, style_fig  # noqa: E402
 from src import config  # noqa: E402
 
-st.set_page_config(page_title="Overview & EDA | CineMatch", page_icon="CM", layout="wide")
+st.set_page_config(page_title="Overview & EDA | CineMatch", page_icon=":material/bar_chart:", layout="wide")
 
 ratings, items, users, train, val, test, _ = safe_load_all()
 

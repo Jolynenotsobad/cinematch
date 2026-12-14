@@ -13,7 +13,7 @@ import streamlit as st  # noqa: E402
 
 from app._shared import apply_app_style  # noqa: E402
 
-st.set_page_config(page_title="About | CineMatch", page_icon="CM", layout="wide")
+st.set_page_config(page_title="About | CineMatch", page_icon=":material/info:", layout="wide")
 apply_app_style()
 
 st.title("About CineMatch")

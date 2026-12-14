@@ -20,7 +20,7 @@ COLORS = ["#38BDF8", "#E11D48", "#10B981", "#F59E0B"]  # one fixed color per seg
 MAX_MOVIES = 10
 POPULAR = 300  # movies offered for rating, so that most people know some of them
 
-st.set_page_config(page_title="Audience Segments | CineMatch", page_icon="CM", layout="wide")
+st.set_page_config(page_title="Audience Segments | CineMatch", page_icon=":material/groups:", layout="wide")
 
 _, items, _, train, _, _, registry = safe_load_all()
 

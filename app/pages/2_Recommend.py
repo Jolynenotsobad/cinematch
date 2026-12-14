@@ -27,7 +27,7 @@ from src.app_helpers import (  # noqa: E402
     validate_user_id,
 )
 
-st.set_page_config(page_title="Recommend | CineMatch", page_icon="CM", layout="wide")
+st.set_page_config(page_title="Recommend | CineMatch", page_icon=":material/recommend:", layout="wide")
 
 ratings, items, users, train, val, test, registry = safe_load_all()
 available = get_available_models(registry)
