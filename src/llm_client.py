@@ -344,7 +344,8 @@ def _say_comparison(r: dict, text: str) -> str:
 def _say_recommend(r: dict, text: str) -> str:
     who = f"For user {r['for_user']}" if r["for_user"] is not None else f"For someone who likes {', '.join(r['liked'])}"
     lines = [f"{i}. {m['title']} ({', '.join(m['genres'])})" for i, m in enumerate(r["movies"], 1)]
-    return f"{who}, the hybrid model suggests:\n" + "\n".join(lines)
+    model = "the hybrid model" if r["answered_by"] == "full model" else "the content-based part of the hybrid model (used when only a few ratings are known)"
+    return f"{who}, {model} suggests:\n" + "\n".join(lines)
 
 
 RENDER = {"dataset_stats": _say_dataset, "genre_stats": _say_genres, "top_movies": _say_top,

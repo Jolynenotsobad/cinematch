@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from src import config
-from src.assistant import AssistantTools
+from src.assistant import find_models
 from src.llm_client import _named_rows, answer_with_keywords, ask_assistant, numbers_match_names
 from src.recommenders import PopularityRecommender
 from tests.test_assistant import results, tools  # noqa: F401  (fixtures)
@@ -22,7 +22,7 @@ FACTS = json.loads((config.RESULTS / "facts.json").read_text(encoding="utf-8"))
 def with_facts(tools):
     (tools.results_dir / "facts.json").write_text(json.dumps(FACTS), encoding="utf-8")
     ratings = tools.ratings[["user_id", "movie_id", "rating", "timestamp"]]
-    tools._recommender = PopularityRecommender(m=1).fit(ratings)
+    tools.recommender = PopularityRecommender(m=1).fit(ratings)
     return tools
 
 
@@ -51,6 +51,41 @@ def test_significance_is_read_and_not_guessed(with_facts):
     assert row["metric"] == "NDCG@10" and f"{row['difference']:+.4f}" in answer.text
     assert ("is statistically significant" in answer.text) == row["significant"]
     assert "was not tested" in answer_with_keywords("Is the bias baseline significantly better than content?", with_facts).text
+
+
+MODELS = pd.read_csv(config.RESULTS / "model_comparison.csv")["model"].tolist()
+
+
+@pytest.mark.parametrize("query, start", [
+    ("Content", "Content-Based"), ("content-based", "Content-Based"), ("Hybrid", "Hybrid"), ("Bias", "Bias Baseline"), ("SVD", "Matrix"),
+    ("biased SVD", "Matrix"), ("Item-KNN", "Item-Based"), ("user knn", "User-Based"), ("Most-Rated", "Most-Rated"), ("cluster", "Audience"), ("popularity", "Popularity"),
+])
+def test_a_model_name_never_matches_another_model(query, start):
+    found = find_models(query, MODELS)
+    assert len(found) == 1 and found[0].startswith(start)
+
+
+def test_every_full_name_finds_itself():
+    assert all(find_models(name, MODELS) == [name] for name in MODELS)
+    assert len(find_models("KNN", MODELS)) == 2 and find_models("", MODELS) == find_models("GPT", MODELS) == []
+
+
+def test_untested_pairs_do_not_return_the_result_of_another_pair(with_facts):
+    tested = {frozenset((row["model_a"], row["model_b"])) for row in FACTS["comparisons"]}
+    for a in MODELS:
+        for b in MODELS:
+            result = with_facts.compare_models(a, b)
+            assert result["available"] == (frozenset((a, b)) in tested)
+            if result["available"]:
+                assert {result["comparison"]["model_a"], result["comparison"]["model_b"]} == {a, b}
+    assert not with_facts.compare_models("Content", "Most-Rated")["available"]
+    assert "several models" in with_facts.compare_models("KNN", "Hybrid")["reason"]
+
+
+def test_the_part_of_the_hybrid_that_answered_is_named(with_facts):
+    with_facts.recommender.switching_threshold = 10
+    assert "content-based part" in answer_with_keywords("Recommend movies like Heat", with_facts).text
+    assert "content-based part" not in answer_with_keywords("Recommend movies for user 1", with_facts).text
 
 
 def test_gemini_does_not_rephrase_comparisons_or_recommendations(with_facts):

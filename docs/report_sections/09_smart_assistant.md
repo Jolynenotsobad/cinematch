@@ -21,6 +21,7 @@ Without an API key, or when Gemini fails, a keyword version chooses the tool fro
 | Invented number | Every number in the reply must be in the tool's result, otherwise the fixed sentence is shown |
 | Numbers swapped between two movies, genres, models or segments | Each number must belong to the last name written before it |
 | Wrong comparison in words, such as "A is better than B" | Significance and recommendations are shown in a fixed sentence that Gemini cannot rephrase |
+| One model's name inside another's, such as "Content" in "Hybrid Recommender (CF + Content)" | The main name is checked before the part in brackets, and an unclear name is refused |
 | Question outside the data, such as "Who directed Toy Story?" | The assistant refuses |
 | Question only partly understood by the keyword version | It refuses. "How many users are from Egypt?" is not answered with the total number of users |
 | Best rated movie with very few ratings | `top_movies` uses movies with at least 50 ratings by default |

@@ -23,7 +23,7 @@ ratings, items, users, train, val, test, registry = safe_load_all()
 @st.cache_resource(show_spinner="Initializing Assistant Tools ...")
 def get_assistant_tools() -> AssistantTools:
     """Build Role 1's grounded tool layer once per server process."""
-    return AssistantTools(ratings, items, users, results_dir=config.RESULTS)
+    return AssistantTools(ratings, items, users, results_dir=config.RESULTS, recommender=registry.get("hybrid", {}).get("model"))
 
 
 tools = get_assistant_tools()

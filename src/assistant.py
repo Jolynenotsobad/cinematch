@@ -36,6 +36,22 @@ def simplify(text: str) -> str:
     return re.sub(r"[^a-z0-9@]", "", str(text).lower())
 
 
+def find_models(query: str, names) -> list[str]:
+    """Names that a model query means: the exact name, else the main name, else the part in brackets.
+
+    The brackets come last because they can mention another model: "Content" is the content-based
+    model and not "Hybrid Recommender (CF + Content)", and "Bias" is not "... (Biased SVD)".
+    """
+    wanted, names = simplify(query), list(names)
+    if not wanted:
+        return []
+    main = {n: simplify(n.split("(")[0]) for n in names}
+    brackets = {n: simplify(n.partition("(")[2]) for n in names}
+    return ([n for n in names if simplify(n) == wanted]
+            or [n for n in names if wanted in main[n]]
+            or [n for n in names if wanted in brackets[n]])
+
+
 def missing(reason: str, **extra) -> dict:
     return {"available": False, "reason": reason, **extra}
 
@@ -46,10 +62,12 @@ class AssistantTools:
     NAMES = ("dataset_stats", "genre_stats", "top_movies", "movie_info", "model_metrics", "cluster_profile",
              "data_splits", "compare_models", "recommend")
 
-    def __init__(self, ratings: pd.DataFrame, items: pd.DataFrame, users: pd.DataFrame, results_dir: Path = config.RESULTS):
+    def __init__(self, ratings: pd.DataFrame, items: pd.DataFrame, users: pd.DataFrame, results_dir: Path = config.RESULTS,
+                 recommender=None):
         self.ratings = prepare_ratings(ratings)
         self.users = users
         self.results_dir = Path(results_dir)
+        self.recommender = recommender  # the app passes its loaded model; otherwise it is loaded when needed
         stats = ratings.groupby("movie_id")["rating"].agg(ratings="size", mean_rating="mean")
         self.movies = prepare_items(items).merge(stats, left_on="movie_id", right_index=True, how="left")
         self.movies["ratings"] = self.movies["ratings"].fillna(0).astype(int)
@@ -197,7 +215,7 @@ class AssistantTools:
             result.update(metric=match[0], lower_is_better=lower, best={"model": best["model"], match[0]: round(float(best[match[0]]), 4)})
             metrics = match
         if model is not None:
-            table = table[table["model"].map(simplify).str.contains(simplify(model), regex=False)]
+            table = table[table["model"].isin(find_models(model, table["model"]))]
             if table.empty:
                 return missing(f"{model} is not in the model comparison.")
         result["models"] = [{"model": row["model"], **{m: None if pd.isna(row[m]) else round(float(row[m]), 4) for m in metrics}} for _, row in table.iterrows()]
@@ -231,10 +249,15 @@ class AssistantTools:
         facts = self._facts()
         if facts is None:
             return missing("The model comparison tests are not available yet.", needs=f"results/{FACTS_FILE}")
-        a, b = simplify(model_a), simplify(model_b)
+        names = facts["final_models"]["models"]
+        pair = []
+        for query in (model_a, model_b):
+            found = find_models(query, names)
+            if len(found) > 1:
+                return missing(f"'{query}' can mean several models: {', '.join(found)}.")
+            pair += found
         for row in facts["comparisons"]:
-            first, second = simplify(row["model_a"]), simplify(row["model_b"])
-            if simplify(row["metric"]) == simplify(metric) and ((a in first and b in second) or (b in first and a in second)):
+            if simplify(row["metric"]) == simplify(metric) and len(set(pair)) == 2 and {row["model_a"], row["model_b"]} == set(pair):
                 return {"available": True, "source": f"results/{FACTS_FILE}", "comparison": row}
         pairs = sorted({f"{row['model_a']} and {row['model_b']}" for row in facts["comparisons"]})
         return missing(f"The difference between {model_a} and {model_b} on {metric} was not tested.", tested_pairs=pairs)
@@ -264,17 +287,19 @@ class AssistantTools:
         else:
             picks = model.recommend_for_profile(profile, n)
         rows = self.movies.set_index("movie_id", drop=False).loc[picks["movie_id"]]
-        return {"available": True, "source": f"{RECOMMENDER} model", "for_user": user_id,
+        # With few ratings the hybrid model uses only its content part, so say which one answered.
+        few = profile and len(profile) < (getattr(model, "switching_threshold", None) or 0)
+        return {"available": True, "source": f"{RECOMMENDER} model", "answered_by": "content-based part" if few else "full model", "for_user": user_id,
                 "liked": self.movies.set_index("movie_id")["title"].loc[list(profile)].tolist(),
                 "movies": [self._movie(row) for _, row in rows.iterrows()]}
 
     def _model(self):
-        """The saved model, checked by the app's loader. Loaded at the first recommendation."""
-        if not hasattr(self, "_recommender"):
+        """The model given at the start, or the saved one, checked by the app's loader."""
+        if self.recommender is None:
             from .app_helpers import load_model_registry
 
-            self._recommender = load_model_registry().get(RECOMMENDER, {}).get("model")
-        return self._recommender
+            self.recommender = load_model_registry().get(RECOMMENDER, {}).get("model")
+        return self.recommender
 
     def _facts(self) -> dict | None:
         path = self.results_dir / FACTS_FILE

@@ -24,7 +24,17 @@
   ],
   "final_models": {
     "tested_on": "test",
-    "models": 9,
+    "models": [
+      "Most-Rated Baseline (Rating Count)",
+      "Audience Segment (Cluster Cold-Start)",
+      "Popularity Baseline (Bayesian WR)",
+      "Hybrid Recommender (CF + Content)",
+      "Content-Based (Genres + Decade + Prior)",
+      "Bias Baseline (μ + b_u + b_i)",
+      "Matrix Factorization (Biased SVD)",
+      "Item-Based CF (Item-KNN)",
+      "User-Based CF (User-KNN)"
+    ],
     "best": {
       "RMSE": {
         "model": "Matrix Factorization (Biased SVD)",

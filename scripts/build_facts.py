@@ -28,12 +28,12 @@ def split_facts(splits) -> list[dict]:
 
 
 def best_models(table: pd.DataFrame) -> dict:
-    """Best model for each metric, and the number of models and the split they were tested on."""
+    """Best model for each metric, the names of all models, and the split they were tested on."""
     best = {}
     for metric, wanted in METRICS.items():
         row = table.loc[table[metric].idxmin() if wanted == "lowest" else table[metric].idxmax()]
         best[metric] = {"model": row["model"], "value": round(float(row[metric]), 4), "better": wanted}
-    return {"tested_on": table["split"].iloc[0], "models": len(table), "best": best}
+    return {"tested_on": table["split"].iloc[0], "models": table["model"].tolist(), "best": best}
 
 
 def comparison_facts(table: pd.DataFrame) -> list[dict]:
