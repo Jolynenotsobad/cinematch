@@ -13,7 +13,7 @@ import plotly.express as px  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from app._shared import safe_load_all  # noqa: E402
+from app._shared import CINEMA_PALETTE, safe_load_all, style_fig  # noqa: E402
 from src import config  # noqa: E402
 from src.app_helpers import (  # noqa: E402
     build_item_lookup,
@@ -25,16 +25,16 @@ from src.app_helpers import (  # noqa: E402
 from src.content_hybrid import HybridRecommender  # noqa: E402
 from src.whatif import WHATIF_CAVEAT, run_whatif  # noqa: E402
 
-st.set_page_config(page_title="What-If Simulator | CineMatch", page_icon="🧪", layout="wide")
+st.set_page_config(page_title="What-If Simulator | CineMatch", page_icon="CM", layout="wide")
 
 ratings, items, users, train, val, _, registry = safe_load_all()
 available = get_available_models(registry)
 item_lookup = build_item_lookup(items)
 id_to_title = item_lookup["title"].to_dict()
 
-st.title("🧪 What-If Analysis Simulator")
+st.title("What-If Analysis Simulator")
 st.caption(
-    "Modify ratings, genre preferences, or popularity filters and observe how the real trained "
+    "Modify ratings, genre preferences, or hybrid blend weight and observe how the trained "
     "recommender updates its Top-K list."
 )
 st.warning(f"**Important Caveat:** {WHATIF_CAVEAT}")
@@ -244,8 +244,8 @@ with c_chart1:
                 )
             )
         fig_slope.update_yaxes(autorange="reversed", dtick=1, title="Rank (1 = Top)")
-        fig_slope.update_layout(title="Rank Movement Slope Chart (Retained Movies)", height=380)
-        st.plotly_chart(fig_slope, use_container_width=True)
+        fig_slope.update_layout(title="Rank Movement Slope Chart (Retained Movies)")
+        st.plotly_chart(style_fig(fig_slope, height=380), use_container_width=True)
     else:
         st.info("No overlapping movies between Original and Modified Top-K (complete list turnover).")
 
@@ -258,11 +258,11 @@ with c_chart2:
             y="title",
             orientation="h",
             color="status",
+            color_discrete_map={"moved_up": "#10B981", "moved_down": "#E11D48", "unchanged": "#6B7280"},
             title="Score Deltas (Modified − Original)",
             labels={"score_delta": "Score Delta", "title": ""},
         )
-        fig_delta.update_layout(height=380)
-        st.plotly_chart(fig_delta, use_container_width=True)
+        st.plotly_chart(style_fig(fig_delta, height=380), use_container_width=True)
 
 # Genre mix before vs after
 if not result.genre_mix.empty:
@@ -281,10 +281,10 @@ if not result.genre_mix.empty:
         x="genre",
         y="Count",
         color="Scenario",
+        color_discrete_map={"Original": CINEMA_PALETTE[2], "Modified": CINEMA_PALETTE[0]},
         barmode="group",
         title="Genre Mix: Original vs. Modified Top-K",
     )
-    fig_mix.update_layout(height=360)
-    st.plotly_chart(fig_mix, use_container_width=True)
+    st.plotly_chart(style_fig(fig_mix, height=360), use_container_width=True)
 
 st.caption(f"Reminder: {result.caveat}")

@@ -11,9 +11,12 @@ if sys.path[:1] != [str(ROOT)]:
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-st.set_page_config(page_title="About | CineMatch", page_icon="ℹ️", layout="wide")
+from app._shared import apply_app_style  # noqa: E402
 
-st.title("ℹ️ About CineMatch")
+st.set_page_config(page_title="About | CineMatch", page_icon="CM", layout="wide")
+apply_app_style()
+
+st.title("About CineMatch")
 
 st.markdown(
     """

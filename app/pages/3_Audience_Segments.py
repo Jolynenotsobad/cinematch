@@ -11,20 +11,20 @@ if sys.path[:1] != [str(ROOT)]:
 import plotly.express as px  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from app._shared import safe_load_all  # noqa: E402
+from app._shared import safe_load_all, style_fig  # noqa: E402
 from src import config  # noqa: E402
 from src.app_helpers import enrich_recommendations, load_csv_artifact, validate_profile  # noqa: E402
 from src.clustering import GENRES, genre_profile, liked_genres, segment_movies  # noqa: E402
 
-COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"]  # one fixed color per segment
+COLORS = ["#38BDF8", "#E11D48", "#10B981", "#F59E0B"]  # one fixed color per segment
 MAX_MOVIES = 10
 POPULAR = 300  # movies offered for rating, so that most people know some of them
 
-st.set_page_config(page_title="Audience Segments | CineMatch", page_icon="👥", layout="wide")
+st.set_page_config(page_title="Audience Segments | CineMatch", page_icon="CM", layout="wide")
 
 _, items, _, train, _, _, registry = safe_load_all()
 
-st.title("👥 Audience Segments")
+st.title("Audience Segments")
 
 profiles, _ = load_csv_artifact(config.RESULTS / "cluster_profiles.csv")
 user_clusters, _ = load_csv_artifact(config.RESULTS / "user_clusters.csv")
@@ -71,21 +71,21 @@ with tab_compare:
         title=f"What {chosen} watch more and less",
     )
     fig.update_traces(marker_color=color_of[chosen], textposition="outside", cliponaxis=False)
-    fig.add_vline(x=1, line_color="#666666", line_width=1)
-    fig.update_layout(height=470, yaxis={"categoryorder": "total ascending"})
-    st.plotly_chart(fig, use_container_width=True)
+    fig.add_vline(x=1, line_color="#9CA3AF", line_width=1, line_dash="dot")
+    fig.update_layout(yaxis={"categoryorder": "total ascending"})
+    st.plotly_chart(style_fig(fig, height=470), use_container_width=True)
 
     if user_clusters is not None and {"pc1", "pc2", "cluster_name"} <= set(user_clusters.columns):
         fig = px.scatter(
             user_clusters, x="pc1", y="pc2", color="cluster_name", color_discrete_map=color_of,
             category_orders={"cluster_name": list(names.values())},
-            hover_data=["user_id", "mean_rating", "rating_count"], opacity=0.7,
+            hover_data=["user_id", "mean_rating", "rating_count"], opacity=0.75,
             labels={"cluster_name": "Segment", "pc1": "Component 1", "pc2": "Component 2"},
             title="Every user on two principal components",
         )
         fig.update_traces(marker_size=6)
-        fig.update_layout(height=470, legend={"orientation": "h", "y": -0.18})
-        st.plotly_chart(fig, use_container_width=True)
+        fig.update_layout(legend={"orientation": "h", "y": -0.18})
+        st.plotly_chart(style_fig(fig, height=470), use_container_width=True)
         st.caption(f"Each dot is one user. The two components show {model.pca_.explained_variance_ratio_.sum():.0%} of the differences, so part of what separates the segments is not visible here.")
 
 with tab_you:

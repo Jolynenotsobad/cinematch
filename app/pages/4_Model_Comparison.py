@@ -11,17 +11,17 @@ if sys.path[:1] != [str(ROOT)]:
 import plotly.express as px  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from app._shared import safe_load_all  # noqa: E402
+from app._shared import CINEMA_PALETTE, CINEMA_SCALE, safe_load_all, style_fig  # noqa: E402
 from src import config  # noqa: E402
 from src.app_helpers import load_csv_artifact  # noqa: E402
 
-st.set_page_config(page_title="Model Comparison | CineMatch", page_icon="📈", layout="wide")
+st.set_page_config(page_title="Model Comparison | CineMatch", page_icon="CM", layout="wide")
 
 safe_load_all()
 
-st.title("📈 Model Comparison & Evaluation")
+st.title("Model Comparison & Evaluation")
 st.caption(
-    "Leak-free chronological evaluation (70% train / 10% val / 20% test · relevance ≥ 4 · headline K = 10)."
+    "Chronological split (70% train / 10% val / 20% test · relevance ≥ 4 · headline K = 10)."
 )
 
 comp_df, comp_err = load_csv_artifact(config.RESULTS / "model_comparison.csv")
@@ -49,11 +49,12 @@ if comp_df is not None:
                 x=model_col,
                 y=metric_1,
                 color=metric_1,
+                color_continuous_scale=CINEMA_SCALE,
                 text_auto=".4f",
                 title=f"{metric_1} by Model",
             )
-            fig1.update_layout(height=380, coloraxis_showscale=False)
-            st.plotly_chart(fig1, use_container_width=True)
+            fig1.update_layout(coloraxis_showscale=False, xaxis_title="")
+            st.plotly_chart(style_fig(fig1, height=380), use_container_width=True)
 
         with col2:
             default_2 = "RMSE" if "RMSE" in numeric_cols else numeric_cols[min(1, len(numeric_cols) - 1)]
@@ -63,11 +64,12 @@ if comp_df is not None:
                 x=model_col,
                 y=metric_2,
                 color=metric_2,
+                color_continuous_scale=CINEMA_SCALE,
                 text_auto=".4f",
                 title=f"{metric_2} by Model",
             )
-            fig2.update_layout(height=380, coloraxis_showscale=False)
-            st.plotly_chart(fig2, use_container_width=True)
+            fig2.update_layout(coloraxis_showscale=False, xaxis_title="")
+            st.plotly_chart(style_fig(fig2, height=380), use_container_width=True)
 
         if len(numeric_cols) >= 2:
             st.subheader("Accuracy vs. Beyond-Accuracy Trade-Off")
@@ -78,12 +80,12 @@ if comp_df is not None:
                 x=x_col,
                 y=y_col,
                 text=model_col,
+                color_discrete_sequence=[CINEMA_PALETTE[1]],
                 size_max=18,
                 title=f"{x_col} vs. {y_col}",
             )
             fig_sc.update_traces(textposition="top center", marker={"size": 12})
-            fig_sc.update_layout(height=400)
-            st.plotly_chart(fig_sc, use_container_width=True)
+            st.plotly_chart(style_fig(fig_sc, height=400), use_container_width=True)
 
     if sig_df is not None:
         st.subheader("Statistical Significance Tests (Paired Bootstrap & Wilcoxon)")

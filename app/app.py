@@ -20,17 +20,17 @@ from src.app_helpers import get_available_models  # noqa: E402
 
 st.set_page_config(
     page_title="CineMatch — Movie Recommendation & Audience Mining",
-    page_icon="🎬",
+    page_icon="CM",
     layout="wide",
 )
 
 ratings, items, users, train, val, test, registry = safe_load_all()
 available_models = get_available_models(registry)
 
-st.title("🎬 CineMatch")
+st.title("CineMatch")
 st.caption(
     "Movie Recommendation & Audience Mining on MovieLens 100K · "
-    "AIE323 Data Mining Final Project (Alamein International University)"
+    "AIE323 Data Mining · Alamein International University"
 )
 
 n_users = ratings["user_id"].nunique()
@@ -42,55 +42,70 @@ c1.metric("Ratings", f"{len(ratings):,}")
 c2.metric("Users", f"{n_users:,}")
 c3.metric("Movies", f"{n_movies:,}")
 c4.metric("Matrix Sparsity", f"{sparsity:.1f}%")
-c5.metric("Ready Models", f"{len(available_models)} / {len(registry)}")
+c5.metric("Loaded Models", f"{len(available_models)} / {len(registry)}")
 
 st.divider()
 
-col_left, col_right = st.columns([1.2, 1.1])
+col_left, col_right = st.columns([1.15, 1.15])
 
 with col_left:
-    st.subheader("Explore CineMatch")
-    st.markdown(
-        """
-Use the sidebar to navigate across the full data-mining application:
+    st.subheader("Workspace")
+    r1_a, r1_b = st.columns(2)
+    with r1_a, st.container(border=True):
+        st.markdown("**Movie Recommendations**")
+        st.caption("Top-K ranking for existing users, custom rating profiles, or genre cold-start.")
+        st.page_link("pages/2_Recommend.py", label="Open Recommender")
+    with r1_b, st.container(border=True):
+        st.markdown("**Audience Segments**")
+        st.caption("Four K-Means behavioral personas, PCA map, and segment-based onboarding.")
+        st.page_link("pages/3_Audience_Segments.py", label="Open Segments")
 
-1. **Overview & EDA** — Interactive rating distributions, genre breakdowns, long-tail popularity, and sparsity insights.
-2. **Recommend** — Generate real recommendations for an existing MovieLens user, a custom rated-movie profile, or a cold-start genre preference.
-3. **Audience Segments** — Inspect discovered user clusters, genre over-representation, and segment assignments.
-4. **Model Comparison** — Compare RMSE, NDCG@10, Precision@10, Coverage, Diversity, and Novelty across all models.
-5. **What-If Simulator** — Modify ratings or preferences and compare original vs. updated top-K lists live.
-6. **Smart Assistant** — Ask natural-language questions grounded strictly in real project data and tool outputs.
-7. **About** — Dataset citation, experimental protocol, limitations, and team roster.
-        """
-    )
+    r2_a, r2_b = st.columns(2)
+    with r2_a, st.container(border=True):
+        st.markdown("**What-If Simulator**")
+        st.caption("Edit ratings, genre weights, or hybrid α and watch Top-K lists shift live.")
+        st.page_link("pages/5_What_If.py", label="Open Simulator")
+    with r2_b, st.container(border=True):
+        st.markdown("**Smart Assistant**")
+        st.caption("Natural-language Q&A backed by verified dataset and evaluation tools.")
+        st.page_link("pages/6_Assistant.py", label="Open Assistant")
+
+    r3_a, r3_b = st.columns(2)
+    with r3_a, st.container(border=True):
+        st.markdown("**Overview & EDA**")
+        st.caption("Rating skew, genre distributions, and long-tail popularity curves.")
+        st.page_link("pages/1_Overview_EDA.py", label="Open EDA")
+    with r3_b, st.container(border=True):
+        st.markdown("**Model Comparison**")
+        st.caption("Held-out test metrics, paired bootstrap tests, and experiment logs.")
+        st.page_link("pages/4_Model_Comparison.py", label="Open Evaluation")
 
 with col_right:
-    st.subheader("Model Registry Status")
+    st.subheader("Model Registry")
     rows = []
     for key, entry in registry.items():
         spec = entry["spec"]
-        status_icon = {
-            "loaded": "✅ Verified artifact",
-            "fitted_live": "⚡ Ready (live baseline)",
-            "missing": "⏳ Pending artifact",
-            "stale": "🔄 Stale split/config",
-            "incompatible": "⚠️ Incompatible schema",
-            "unverified": "⚠️ Missing metadata",
-            "invalid": "⚠️ Invalid object",
-            "error": "❌ Load error",
+        status_label = {
+            "loaded": "Verified",
+            "fitted_live": "Live baseline",
+            "missing": "Pending",
+            "stale": "Stale split",
+            "incompatible": "Schema mismatch",
+            "unverified": "Unverified",
+            "invalid": "Invalid",
+            "error": "Error",
         }.get(entry["status"], entry["status"])
         fit_label = {"train_val": "train + val", "train": "train"}.get(entry.get("fit_split"), "—")
         rows.append(
             {
                 "Model": spec.display_name,
-                "Fit Split": fit_label,
-                "Status": status_icon,
+                "Split": fit_label,
+                "Status": status_label,
             }
         )
     st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
 
-st.info(
-    f"Chronological per-user split active: **{len(train):,}** train · "
-    f"**{len(val):,}** validation (**{len(train) + len(val):,}** final refit) · "
-    f"**{len(test):,}** held-out test ratings (seed 42, zero leakage)."
+st.caption(
+    f"Chronological per-user split · {len(train):,} train · {len(val):,} validation "
+    f"({len(train) + len(val):,} final refit) · {len(test):,} held-out test · seed 42"
 )
