@@ -117,17 +117,21 @@ class ItemKNN(_RatingBaseline):
         return idx, vals, base_all, base_all[idx]
 
     def _explain_with_rated(self, rated_idx: np.ndarray | None, rated_vals: np.ndarray | None, movie_id: int) -> str:
-        """Cite the top contributing movies from the user's rated history."""
+        """Cite the top contributing liked movies from the user's rated history."""
         col = self._movie_pos.get(int(movie_id))
         if rated_idx is None or len(rated_idx) == 0 or col is None:
             return "Bias baseline fallback (no similar rated movies)."
         sims = np.maximum(self.sim[col, rated_idx], 0.0)
-        # Weight contribution by similarity and rating strength
+        # Prefer liked movies (>=4), falling back to neutral (>=3); never cite disliked (<3) movies.
+        liked = np.flatnonzero((sims > 0) & (rated_vals >= 4.0))
+        if len(liked) == 0:
+            liked = np.flatnonzero((sims > 0) & (rated_vals >= 3.0))
+        if len(liked) == 0:
+            if (rated_vals < 3.0).all():
+                return "Bias baseline fallback (no liked matches; avoids movies similar to your low ratings)."
+            return "Bias baseline fallback (no similar liked movies)."
         contrib = sims * np.maximum(rated_vals - 2.5, 0.5)
-        nz = np.flatnonzero(sims > 0)
-        if len(nz) == 0:
-            return "Bias baseline fallback (no similar rated movies)."
-        best_local = nz[np.argsort(-contrib[nz])[:2]]
+        best_local = liked[np.argsort(-contrib[liked])[:2]]
         parts = [f"Movie #{int(self.movie_ids[rated_idx[p]])} (rated {rated_vals[p]:.0f}/5)" for p in best_local]
         return "Because you rated " + " and ".join(parts) + "."
 

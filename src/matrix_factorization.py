@@ -129,16 +129,20 @@ class MatrixFactorization(_RatingBaseline):
         rated_vals: np.ndarray | None,
         movie_id: int,
     ) -> str:
-        """Explain via top latent-space aligned movies from the user's history."""
+        """Explain via top latent-space aligned liked movies from the user's history."""
         col = self._movie_pos.get(int(movie_id))
         if rated_idx is None or len(rated_idx) == 0 or col is None:
             return "Global/item bias prior (no rated history matched in latent space)."
         dots = (self.Q[rated_idx].astype(np.float64) @ self.Q[col].astype(np.float64))
-        contrib = dots * np.maximum(rated_vals - 2.5, 0.5)
-        pos = np.flatnonzero(dots > 0)
-        if len(pos) == 0:
+        liked = np.flatnonzero((dots > 0) & (rated_vals >= 4.0))
+        if len(liked) == 0:
+            liked = np.flatnonzero((dots > 0) & (rated_vals >= 3.0))
+        if len(liked) == 0:
+            if (rated_vals < 3.0).all():
+                return "Latent bias estimate (no liked matches; steered away from your low-rated movies)."
             return "Latent bias estimate aligned with your overall rating level."
-        best = pos[np.argsort(-contrib[pos])[:2]]
+        contrib = dots * np.maximum(rated_vals - 2.5, 0.5)
+        best = liked[np.argsort(-contrib[liked])[:2]]
         parts = [f"Movie #{int(self.movie_ids[rated_idx[p]])} (rated {rated_vals[p]:.0f}/5)" for p in best]
         return "Latent taste match with " + " and ".join(parts) + "."
 

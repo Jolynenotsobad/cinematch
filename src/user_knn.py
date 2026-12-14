@@ -132,20 +132,26 @@ class UserKNN(_RatingBaseline):
     # --------------------------------------------------------- core scoring
     def _knn_scores(self, s: np.ndarray, mean_u: float, cols=None):
         """Predict ratings for all items (or `cols`) given similarity vector `s`."""
-        M = self.M if cols is None else self.M[:, cols]
-        C = self.C if cols is None else self.C[:, cols]
+        nz_u = np.flatnonzero(s > 0)
+        n_items = self.M.shape[1] if cols is None else len(cols)
+        if len(nz_u) == 0:
+            return np.full(n_items, np.nan, dtype=np.float64), np.zeros(n_items, dtype=bool)
 
-        pos = np.maximum(s, 0.0)[:, None]
-        W = pos * M
-        k = min(self.k, W.shape[0])
-        top = np.argpartition(-W, k - 1, axis=0)[:k]
-        W_top = np.take_along_axis(W, top, axis=0)
-        C_top = np.take_along_axis(C, top, axis=0)
+        M = self.M[nz_u] if cols is None else self.M[nz_u][:, cols]
+        C = self.C[nz_u] if cols is None else self.C[nz_u][:, cols]
+        W = s[nz_u, None] * M
+
+        if len(nz_u) > self.k:
+            top = np.argpartition(-W, self.k - 1, axis=0)[: self.k]
+            W_top = np.take_along_axis(W, top, axis=0)
+            C_top = np.take_along_axis(C, top, axis=0)
+        else:
+            W_top, C_top = W, C
 
         den = W_top.sum(axis=0)
         num = (W_top * C_top).sum(axis=0)
         has = den > 0
-        pred = np.full(W.shape[1], np.nan, dtype=np.float64)
+        pred = np.full(n_items, np.nan, dtype=np.float64)
         pred[has] = mean_u + num[has] / den[has]
         return np.clip(pred, RATING_MIN, RATING_MAX), has
 
