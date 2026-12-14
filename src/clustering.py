@@ -138,6 +138,27 @@ def profile_clusters(features: pd.DataFrame, labels: pd.Series, users: pd.DataFr
     return pd.DataFrame(rows)
 
 
+def genre_profile(model: "ClusterColdStart", cluster: int) -> pd.DataFrame:
+    """Share of every common genre in one cluster and over all users, and the ratio of the two."""
+    common = [g for g in GENRES if model.features_[g].mean() >= RARE_GENRE]
+    inside = model.features_.loc[model.labels_ == cluster, common].mean()
+    everyone = model.features_[common].mean()
+    table = pd.DataFrame({"genre": common, "in_segment": inside.to_numpy(), "all_users": everyone.to_numpy()})
+    table["ratio"] = table["in_segment"] / table["all_users"]
+    return table.sort_values("ratio", ascending=False, ignore_index=True)
+
+
+def segment_movies(model: "ClusterColdStart", cluster: int, n: int = 3) -> list[int]:
+    """IDs of the best rated movies of one cluster."""
+    return model._top_k(cluster, set(), n)["movie_id"].tolist()
+
+
+def liked_genres(model: "ClusterColdStart", ratings: dict, n: int = 3) -> list[str]:
+    """The genres that weigh most in a short profile, strongest first."""
+    share = model.genre_share({m: r for m, r in ratings.items() if m in model.genres_.index})
+    return share[share > 0].nlargest(n).index.tolist()
+
+
 class ClusterColdStart(BaseRecommender):
     """Recommends the best rated movies of the nearest cluster. Meant for users with few ratings.
 
@@ -193,13 +214,17 @@ class ClusterColdStart(BaseRecommender):
         if not known:
             raise ValueError("Rate at least one movie from the dataset.")
         row = self.features_[FEATURES].mean()
-        weights = np.array(list(known.values()), dtype=float) - 1
-        if weights.sum() == 0:  # only 1-star ratings: nothing is liked, so count them equally
-            weights[:] = 1
-        row[GENRES] = np.average(self.genres_.loc[list(known)], axis=0, weights=weights)
+        row[GENRES] = self.genre_share(known)
         row["mean_rating"] = float(np.mean(list(known.values())))
         scaled = self.scaler_.transform(row[FEATURES].to_frame().T.astype(float))
         return int(self.kmeans_.predict(pd.DataFrame(scaled, columns=FEATURES))[0])
+
+    def genre_share(self, known: dict) -> pd.Series:
+        """Share of each genre in a profile, where a movie counts by its stars minus 1."""
+        weights = np.array(list(known.values()), dtype=float) - 1
+        if weights.sum() == 0:  # only 1-star ratings: nothing is liked, so count them equally
+            weights[:] = 1
+        return pd.Series(np.average(self.genres_.loc[list(known)], axis=0, weights=weights), index=GENRES)
 
     def predict(self, user_id: int, movie_id: int) -> float:
         cluster = self.labels_.get(user_id)
@@ -260,19 +285,18 @@ class _NewUsers(BaseRecommender):
         return self.model.recommend_for_profile(ratings, k)
 
 
-def new_user_factory(build, full_train: pd.DataFrame):
+def new_user_factory(build):
     """Model factory for evaluate_user_cold_start() that keeps the test users out of the fit.
 
     The harness shortens the history of the test users but leaves them in train, where hundreds of
     very short histories would change the clusters. Here these users are removed before fitting, and
     the model sees them only as a profile, as it would see a real new user.
     """
-    full_size = full_train.groupby("user_id").size()
-
     def factory(train: pd.DataFrame) -> BaseRecommender:
-        size = train.groupby("user_id").size()
-        is_new = train["user_id"].isin(size.index[size < full_size.loc[size.index]])
-        profiles = {int(u): dict(zip(g["movie_id"], g["rating"])) for u, g in train[is_new].groupby("user_id")}
+        new_users = train.attrs["new_users"]
+        is_new = train["user_id"].isin(new_users)
+        profiles = {int(user): {} for user in new_users}
+        profiles.update({int(u): dict(zip(g["movie_id"], g["rating"])) for u, g in train[is_new].groupby("user_id")})
         return _NewUsers(build().fit(train[~is_new]), profiles)
 
     return factory

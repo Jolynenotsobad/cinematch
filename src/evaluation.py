@@ -1313,6 +1313,8 @@ def evaluate_user_cold_start(
                     )
                     kept_parts.append(fold_train)
                 truncated_train = pd.concat(kept_parts, ignore_index=True)
+                # Name the test users: a user with few ratings is not shortened and would look like any other.
+                truncated_train.attrs["new_users"] = sorted(fold_set)
                 fitted = model_or_factory(truncated_train)
                 for uid in fold_users:
                     recs[uid] = _recommend_excluding_full_train(
