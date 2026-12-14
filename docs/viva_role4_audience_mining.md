@@ -15,7 +15,7 @@ K-Means with four groups gives:
 | Animation & Children's | 235 | Animation, Children's, Musical | 29 |
 | Adventure & Sci-Fi | 155 | Adventure, Sci-Fi, Action | 28 |
 
-**What the groups are good for:** describing the audience, and giving a new user a more varied list (122 different movies against 64 for popularity in our test). **What they are not good for:** higher accuracy. The most rated movies are still the best first answer for a new user on validation.
+**What the groups are good for:** describing the audience, and giving a new user a more varied list (122 different movies against 64 for popularity on validation; 109 vs 69 on held-out test). **What they are not good for:** higher accuracy. The most rated movies are still the best first answer for a new user on validation.
 
 ## Questions from the playbook
 
@@ -59,6 +59,9 @@ After one rating, 39% of the users get the same group as with all their ratings,
 
 **On the test set your model has the best MAP@10. Is it the best model?**
 No. The difference to popularity on NDCG@10 is not significant. It also has the highest RMSE (1.17), because it predicts one score for a whole group.
+
+**Why does `ClusterColdStart` hard-assign a user to 1 of 4 groups instead of soft distance-weighted blending?**
+Hard assignment keeps the cold-start story transparent ("you belong to *Drama & Romance*, here are its top picks") and matches the 4 segment cards in the app. Because the groups overlap (silhouette 0.10), soft blending via inverse-distance or softmax weights from `kmeans_.transform()` would smooth out boundary flips on short profiles (reducing the bumpy 1–20 cold-start curve) and slightly improve rating `RMSE` (from `1.17` toward the global bias mean) by averaging across nearby clusters, though at the cost of pulling Top-10 lists slightly back toward global popularity (less segment-specific variety).
 
 **What would you do with more time?**
 Use movie descriptions instead of 18 broad genres, or a method that allows a user to belong to several groups.

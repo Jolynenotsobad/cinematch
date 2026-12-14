@@ -30,5 +30,5 @@
 ## Slide 11: demo
 
 1. Open **Audience Segments** and show the four cards.
-2. Open **Find your segment** and rate three action movies with 1 star and one drama with 5 stars. The page answers Drama & Romance, because liked movies count more.
+2. Open **Find your segment** and rate three Action movies with 1 star — *Air Force One (1997)*, *Raiders of the Lost Ark (1981)*, and *Independence Day (ID4) (1996)* — and one pure Drama with 5 stars — *The Shawshank Redemption (1994)* (avoid Crime/Drama hybrids like *Fargo* or *The Godfather*, which pull toward *Mystery & Horror*). Verified on `artifacts/cluster_cold_start.joblib`: the page assigns **Cluster 1 — Drama & Romance viewers**, because liked movies count more.
 3. Say that the groups overlap and that a name describes a tendency.
